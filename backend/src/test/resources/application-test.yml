@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:studycafe;MODE=MySQL;NON_KEYWORDS=ROLE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: true
+app:
+  jwt:
+    secret: study-cafe-dev-secret-key-must-be-at-least-256-bits-long!!
+    access-token-minutes: 30
+    refresh-token-days: 7
+    booking-expire-minutes: 15

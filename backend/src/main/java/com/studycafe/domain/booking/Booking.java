@@ -1,0 +1,132 @@
+package com.studycafe.domain.booking;
+
+import com.studycafe.domain.shared.BaseAggregate;
+import com.studycafe.exception.BusinessRuleViolationException;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+
+import java.time.LocalDateTime;
+
+/** Đặt bàn — vòng đời PENDING → CONFIRMED → CHECKED_IN / CANCELLED / EXPIRED. */
+@Entity
+@Table(name = "booking")
+public class Booking extends BaseAggregate {
+
+    @Column(name = "branch_id", nullable = false)
+    private Long branchId;
+
+    @Column(name = "table_id", nullable = false)
+    private Long tableId;
+
+    @Column(name = "customer_id", nullable = false)
+    private Long customerId;
+
+    @Column(name = "start_at", nullable = false)
+    private LocalDateTime startAt;
+
+    @Column(name = "end_at", nullable = false)
+    private LocalDateTime endAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private BookingStatus status;
+
+    @Column(name = "confirmed_at")
+    private LocalDateTime confirmedAt;
+
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+
+    @Column(name = "expired_at")
+    private LocalDateTime expiredAt;
+
+    protected Booking() {
+    }
+
+    public Booking(Long branchId, Long tableId, Long customerId, LocalDateTime startAt, LocalDateTime endAt) {
+        if (!endAt.isAfter(startAt)) {
+            throw new BusinessRuleViolationException("Booking end must be after start");
+        }
+        this.branchId = branchId;
+        this.tableId = tableId;
+        this.customerId = customerId;
+        this.startAt = startAt;
+        this.endAt = endAt;
+        status = BookingStatus.PENDING;
+    }
+
+    /** Xác nhận booking đang chờ. */
+    public void confirm(LocalDateTime at) {
+        if (status != BookingStatus.PENDING) {
+            throw new BusinessRuleViolationException("Only pending booking can be confirmed");
+        }
+        status = BookingStatus.CONFIRMED;
+        confirmedAt = at;
+    }
+
+    /** Hủy booking (không hủy khi đã check-in). */
+    public void cancel(LocalDateTime at) {
+        if (status == BookingStatus.CHECKED_IN) {
+            throw new BusinessRuleViolationException("Checked-in booking cannot be cancelled");
+        }
+        status = BookingStatus.CANCELLED;
+        cancelledAt = at;
+    }
+
+    /**
+     * BR: booking hết hạn nếu quá 15 phút sau startAt mà vẫn PENDING/CONFIRMED.
+     * @return true nếu vừa chuyển sang EXPIRED
+     */
+    public boolean expireAfter15Minutes(LocalDateTime now) {
+        if ((status == BookingStatus.PENDING || status == BookingStatus.CONFIRMED)
+                && now.isAfter(startAt.plusMinutes(15))) {
+            status = BookingStatus.EXPIRED;
+            expiredAt = now;
+            return true;
+        }
+        return false;
+    }
+
+    /** Đánh dấu đã check-in visit — chỉ từ CONFIRMED. */
+    public void markCheckedIn() {
+        if (status != BookingStatus.CONFIRMED) {
+            throw new BusinessRuleViolationException("Only confirmed booking can be checked in");
+        }
+        status = BookingStatus.CHECKED_IN;
+    }
+
+    /** Kiểm tra trùng khung giờ với booking còn hiệu lực. */
+    public boolean overlaps(LocalDateTime start, LocalDateTime end) {
+        return status != BookingStatus.CANCELLED
+                && status != BookingStatus.EXPIRED
+                && start.isBefore(endAt)
+                && end.isAfter(startAt);
+    }
+
+    public Long getBranchId() {
+        return branchId;
+    }
+
+    public Long getTableId() {
+        return tableId;
+    }
+
+    public Long getCustomerId() {
+        return customerId;
+    }
+
+    public BookingStatus getStatus() {
+        return status;
+    }
+
+    public LocalDateTime getStartAt() {
+        return startAt;
+    }
+
+    public LocalDateTime getEndAt() {
+        return endAt;
+    }
+}

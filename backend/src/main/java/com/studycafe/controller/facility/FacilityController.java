@@ -1,0 +1,84 @@
+package com.studycafe.controller.facility;
+
+import com.studycafe.dto.facility.request.AreaRequest;
+import com.studycafe.dto.facility.request.BranchRequest;
+import com.studycafe.dto.facility.request.TableRequest;
+import com.studycafe.dto.facility.request.TableStatusRequest;
+import com.studycafe.dto.facility.response.AreaResponse;
+import com.studycafe.dto.facility.response.BranchResponse;
+import com.studycafe.dto.facility.response.CafeTableResponse;
+import com.studycafe.mapper.facility.FacilityMapper;
+import com.studycafe.service.facility.FacilityService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1")
+public class FacilityController {
+
+    private final FacilityService service;
+    private final FacilityMapper mapper;
+
+    public FacilityController(FacilityService service, FacilityMapper mapper) {
+        this.service = service;
+        this.mapper = mapper;
+    }
+
+    @GetMapping("/branches")
+    public List<BranchResponse> branches() {
+        return mapper.toBranchResponseList(service.listBranches());
+    }
+
+    @PostMapping("/branches")
+    public BranchResponse createBranch(@RequestBody BranchRequest request) {
+        return mapper.toResponse(service.createBranch(request));
+    }
+
+    @PutMapping("/branches/{id}")
+    public BranchResponse updateBranch(@PathVariable Long id, @RequestBody BranchRequest request) {
+        return mapper.toResponse(service.updateBranch(id, request));
+    }
+
+    @GetMapping("/areas")
+    public List<AreaResponse> areas() {
+        return mapper.toAreaResponseList(service.listAreas());
+    }
+
+    @PostMapping("/areas")
+    public AreaResponse createArea(@RequestBody AreaRequest request) {
+        return mapper.toResponse(service.createArea(request));
+    }
+
+    @PutMapping("/areas/{id}")
+    public AreaResponse updateArea(@PathVariable Long id, @RequestBody AreaRequest request) {
+        return mapper.toResponse(service.updateArea(id, request));
+    }
+
+    @GetMapping("/tables")
+    public List<CafeTableResponse> tables() {
+        return mapper.toTableResponseList(service.listTables());
+    }
+
+    @PostMapping("/tables")
+    public CafeTableResponse createTable(@RequestBody TableRequest request) {
+        return mapper.toResponse(service.createTable(request));
+    }
+
+    @PutMapping("/tables/{id}")
+    public CafeTableResponse updateTable(@PathVariable Long id, @RequestBody TableRequest request) {
+        return mapper.toResponse(service.updateTable(id, request));
+    }
+
+    @PatchMapping("/tables/{id}/status")
+    public CafeTableResponse changeStatus(@PathVariable Long id, @RequestBody TableStatusRequest request) {
+        return mapper.toResponse(service.changeTableStatus(id, request.status()));
+    }
+}

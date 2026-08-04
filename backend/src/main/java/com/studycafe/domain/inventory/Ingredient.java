@@ -1,0 +1,78 @@
+package com.studycafe.domain.inventory;
+
+import com.studycafe.exception.BusinessRuleViolationException;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+
+/** Nguyên liệu tồn kho — trừ/cộng khi confirm order hoặc nhập kho. */
+@Entity
+@Table(name = "ingredient")
+public class Ingredient extends com.studycafe.domain.shared.BaseAggregate {
+
+    @Column(name = "branch_id", nullable = false)
+    private Long branchId;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(nullable = false)
+    private String unit;
+
+    @Column(name = "stock_qty", nullable = false)
+    private BigDecimal stockQty;
+
+    @Column(name = "reorder_level", nullable = false)
+    private BigDecimal reorderLevel;
+
+    protected Ingredient() {
+    }
+
+    public Ingredient(Long branchId, String name, String unit, BigDecimal stockQty, BigDecimal reorderLevel) {
+        this.branchId = branchId;
+        this.name = name;
+        this.unit = unit;
+        this.stockQty = stockQty;
+        this.reorderLevel = reorderLevel;
+    }
+
+    /** Trừ tồn — BR: không cho âm kho. */
+    public void deduct(BigDecimal qty) {
+        if (qty.signum() <= 0) {
+            throw new BusinessRuleViolationException("Deduction quantity must be positive");
+        }
+        if (stockQty.compareTo(qty) < 0) {
+            throw new BusinessRuleViolationException("Insufficient inventory");
+        }
+        stockQty = stockQty.subtract(qty);
+    }
+
+    public void addStock(BigDecimal qty) {
+        if (qty.signum() <= 0) {
+            throw new BusinessRuleViolationException("Stock quantity must be positive");
+        }
+        stockQty = stockQty.add(qty);
+    }
+
+    public Long getBranchId() {
+        return branchId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getUnit() {
+        return unit;
+    }
+
+    public BigDecimal getStockQty() {
+        return stockQty;
+    }
+
+    public BigDecimal getReorderLevel() {
+        return reorderLevel;
+    }
+}
