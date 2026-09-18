@@ -12,6 +12,7 @@ import com.studycafe.repository.inventory.RecipeLineRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /** Kho nguyên liệu — BOM, nhập kho, lịch sử giao dịch. */
@@ -47,11 +48,32 @@ public class InventoryService {
         ));
     }
 
+    /** Cập nhật thông tin nguyên liệu */
+    public Ingredient updateIngredient(Long id, IngredientRequest request) {
+        Ingredient ingredient = ingredients.findById(id).orElseThrow();
+        if (request.name() != null) ingredient.setName(request.name());
+        if (request.unit() != null) ingredient.setUnit(request.unit());
+        if (request.reorderLevel() != null) ingredient.setReorderLevel(request.reorderLevel());
+        return ingredient;
+    }
+
     /** Nhập kho thủ công — ghi inventory_tx IN. */
     public Ingredient addStock(Long id, StockRequest request) {
         Ingredient ingredient = ingredients.findById(id).orElseThrow();
         ingredient.addStock(request.qty());
         transactions.save(new InventoryTransaction(id, "IN", request.qty(), "MANUAL", null));
+        return ingredient;
+    }
+
+    /** Giảm kho thủ công — ghi inventory_tx OUT. */
+    public Ingredient reduceStock(Long id, StockRequest request) {
+        Ingredient ingredient = ingredients.findById(id).orElseThrow();
+        BigDecimal newQty = ingredient.getStockQty().subtract(request.qty());
+        if (newQty.compareTo(BigDecimal.ZERO) < 0) {
+            newQty = BigDecimal.ZERO;
+        }
+        ingredient.setStockQty(newQty);
+        transactions.save(new InventoryTransaction(id, "OUT", request.qty(), "MANUAL", null));
         return ingredient;
     }
 

@@ -48,6 +48,13 @@ export default function DashboardPage() {
             </span>
           </div>
 
+          <div className="stat-block">
+            <span className="stat-block__label">Tổng bàn</span>
+            <span className="stat-block__value">
+              {Object.values(summary.tableOccupancy).reduce((a, b) => a + b, 0)}
+            </span>
+          </div>
+
           <div className="stat-block stat-block--wide">
             <span className="stat-block__label">Occupancy theo trạng thái</span>
             <ul className="occupancy-list">
@@ -64,8 +71,34 @@ export default function DashboardPage() {
 
           {summary.topItems.length > 0 && (
             <div className="stat-block stat-block--wide">
-              <span className="stat-block__label">Top món</span>
-              <pre className="code-block">{JSON.stringify(summary.topItems, null, 2)}</pre>
+              <span className="stat-block__label">Top món bán chạy hôm nay</span>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Tên món</th>
+                    <th>Đã bán</th>
+                    <th>Doanh thu</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summary.topItems.map((item, idx) => (
+                    <tr key={idx}>
+                      <td>{idx + 1}</td>
+                      <td>{item.name}</td>
+                      <td>{item.quantitySold} cái</td>
+                      <td>{Number(item.revenue).toLocaleString('vi-VN')} ₫</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {summary.topItems.length === 0 && (
+            <div className="stat-block stat-block--wide">
+              <span className="stat-block__label">Top món bán chạy hôm nay</span>
+              <p className="muted">Chưa có dữ liệu bán hàng hôm nay</p>
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { BranchSelector } from './BranchSelector'
 import type { RoleCode } from '../types'
 
 interface NavItem {
@@ -14,6 +15,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/pos', label: 'POS', roles: ['STAFF', 'MANAGER', 'ADMIN'] },
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/menu', label: 'Thực đơn', roles: ['MANAGER', 'ADMIN'] },
+  { to: '/inventory', label: 'Kho', roles: ['MANAGER', 'ADMIN'] },
+  { to: '/users', label: 'Người dùng', roles: ['ADMIN'] },
 ]
 
 /** Layout chính — điều hướng theo vai trò người dùng */
@@ -36,6 +39,10 @@ export default function Layout() {
         <div className="brand">
           <span className="brand__title">Study Cafe</span>
           <span className="brand__tagline">Quiet focus, warm coffee</span>
+        </div>
+
+        <div className="sidebar__branch">
+          <BranchSelector />
         </div>
 
         <nav className="sidebar__nav">

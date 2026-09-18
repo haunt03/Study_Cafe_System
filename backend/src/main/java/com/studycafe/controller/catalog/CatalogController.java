@@ -6,6 +6,7 @@ import com.studycafe.dto.catalog.response.MenuCategoryResponse;
 import com.studycafe.dto.catalog.response.MenuItemResponse;
 import com.studycafe.mapper.catalog.CatalogMapper;
 import com.studycafe.service.catalog.CatalogService;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -56,5 +57,10 @@ public class CatalogController {
     @PutMapping("/items/{id}")
     public MenuItemResponse updateItem(@PathVariable Long id, @RequestBody ItemRequest request) {
         return mapper.toResponse(service.updateItem(id, request));
+    }
+
+    @DeleteMapping("/items/{id}")
+    public void deleteItem(@PathVariable Long id) {
+        service.deleteItem(id);
     }
 }

@@ -4,6 +4,7 @@ import com.studycafe.domain.catalog.MenuCategory;
 import com.studycafe.domain.catalog.MenuItem;
 import com.studycafe.dto.catalog.request.CategoryRequest;
 import com.studycafe.dto.catalog.request.ItemRequest;
+import com.studycafe.exception.BusinessRuleViolationException;
 import com.studycafe.repository.catalog.MenuCategoryRepository;
 import com.studycafe.repository.catalog.MenuItemRepository;
 import org.springframework.stereotype.Service;
@@ -59,5 +60,11 @@ public class CatalogService {
         MenuItem item = items.findById(id).orElseThrow();
         item.update(request.name(), request.price(), request.soldOut(), request.active());
         return item;
+    }
+
+    public void deleteItem(Long id) {
+        MenuItem item = items.findById(id)
+                .orElseThrow(() -> new BusinessRuleViolationException("Menu item not found"));
+        items.delete(item);
     }
 }

@@ -37,6 +37,11 @@ public class UserController {
         return userMapper.toResponse(admin.required(id));
     }
 
+    @GetMapping("/{id}/roles")
+    public List<String> getRoles(@PathVariable Long id) {
+        return admin.roleCodes(id);
+    }
+
     @PostMapping("/{id}/lock")
     public UserResponse lock(@PathVariable Long id) {
         return userMapper.toResponse(admin.lock(id));
@@ -48,7 +53,7 @@ public class UserController {
     }
 
     @PutMapping("/{id}/roles")
-    public List<String> roles(@PathVariable Long id, @RequestBody Set<RoleCode> roles) {
+    public List<String> setRoles(@PathVariable Long id, @RequestBody Set<RoleCode> roles) {
         admin.assignRoles(id, roles);
         return admin.roleCodes(id);
     }

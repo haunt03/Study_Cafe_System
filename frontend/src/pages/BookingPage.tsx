@@ -2,14 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { createBooking } from '../api/bookings'
 import { fetchTables } from '../api/facility'
 import { useAuth } from '../auth/AuthContext'
+import { useBranch } from '../auth/BranchContext'
 import ErrorBanner from '../components/ErrorBanner'
 import type { CafeTable } from '../types'
-
-const DEFAULT_BRANCH = 1
 
 /** Form đặt bàn — mặc định customerId = user đang đăng nhập */
 export default function BookingPage() {
   const { userId } = useAuth()
+  const { currentBranch } = useBranch()
   const [tables, setTables] = useState<CafeTable[]>([])
   const [tableId, setTableId] = useState<number>(0)
   const [customerId, setCustomerId] = useState(userId ?? 1)
@@ -24,18 +24,23 @@ export default function BookingPage() {
     if (userId != null) setCustomerId(userId)
   }, [userId])
 
+  // Lọc bàn theo branch hiện tại
   useEffect(() => {
     fetchTables()
       .then((data) => {
-        setTables(data)
-        const empty = data.find((t) => t.status === 'EMPTY')
+        // Lọc bàn theo branch nếu có branch được chọn
+        const filteredTables = currentBranch
+          ? data.filter((t) => t.branchId === currentBranch.id)
+          : data
+        setTables(filteredTables)
+        const empty = filteredTables.find((t) => t.status === 'EMPTY')
         if (empty) setTableId(empty.id)
-        else if (data.length > 0) setTableId(data[0].id)
+        else if (filteredTables.length > 0) setTableId(filteredTables[0].id)
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : 'Không tải được bàn')
       })
-  }, [])
+  }, [currentBranch])
 
   /** Gửi yêu cầu tạo booking lên API */
   const handleSubmit = async (e: FormEvent) => {
@@ -44,8 +49,9 @@ export default function BookingPage() {
     setSuccess(null)
     setLoading(true)
     try {
+      const branchId = currentBranch?.id ?? 1
       const booking = await createBooking({
-        branchId: DEFAULT_BRANCH,
+        branchId,
         tableId,
         customerId,
         startAt,
@@ -64,6 +70,9 @@ export default function BookingPage() {
       <header className="page-header">
         <h1>Đặt bàn</h1>
         <p>Chọn bàn và khung giờ cho khách hàng</p>
+        {currentBranch && (
+          <p className="muted">Chi nhánh: {currentBranch.name}</p>
+        )}
       </header>
 
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
@@ -72,7 +81,11 @@ export default function BookingPage() {
       <form className="form form--narrow" onSubmit={handleSubmit}>
         <label className="field">
           <span>Chi nhánh</span>
-          <input type="number" value={DEFAULT_BRANCH} readOnly />
+          <input
+            type="text"
+            value={currentBranch?.name ?? 'Tất cả'}
+            readOnly
+          />
         </label>
 
         <label className="field">
@@ -82,6 +95,7 @@ export default function BookingPage() {
             onChange={(e) => setTableId(Number(e.target.value))}
             required
           >
+            <option value={0}>-- Chọn bàn --</option>
             {tables.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.code} — {t.status} ({t.capacity} chỗ)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { fetchMenuItems } from '../api/menu'
 import {
@@ -9,26 +9,26 @@ import {
 } from '../api/orders'
 import { checkIn } from '../api/visits'
 import { useAuth } from '../auth/AuthContext'
+import { useBranch } from '../auth/BranchContext'
 import ErrorBanner from '../components/ErrorBanner'
 import type { MenuItem, OrderItem, OrderTicket, Visit } from '../types'
-
-const DEFAULT_BRANCH = 1
 
 /** POS — check-in → order → thêm món → xác nhận → thanh toán */
 export default function PosPage() {
   const { userId } = useAuth()
+  const { currentBranch } = useBranch()
   const [params] = useSearchParams()
   const initialTableId = Number(params.get('tableId') ?? 0)
 
   const [tableId, setTableId] = useState(initialTableId || 1)
-  // Walk-in/demo: dùng user hiện tại làm customerId (có thể sửa trên form)
   const [customerId, setCustomerId] = useState(userId ?? 1)
   const [bookingId, setBookingId] = useState('')
   const [visit, setVisit] = useState<Visit | null>(null)
   const [order, setOrder] = useState<OrderTicket | null>(null)
   const [menu, setMenu] = useState<MenuItem[]>([])
   const [cart, setCart] = useState<OrderItem[]>([])
-  const [selectedItem, setSelectedItem] = useState<number>(0)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedMenuItem, setSelectedMenuItem] = useState<MenuItem | null>(null)
   const [quantity, setQuantity] = useState(1)
   const [payMethod, setPayMethod] = useState('CASH')
   const [error, setError] = useState<string | null>(null)
@@ -42,13 +42,34 @@ export default function PosPage() {
   useEffect(() => {
     fetchMenuItems()
       .then((items) => {
-        setMenu(items.filter((i) => i.active && !i.soldOut))
-        if (items.length > 0) setSelectedItem(items[0].id)
+        const filteredItems = currentBranch
+          ? items.filter((i) => i.branchId === currentBranch.id)
+          : items
+        const availableItems = filteredItems.filter((i) => i.active && !i.soldOut)
+        setMenu(availableItems)
+        if (availableItems.length > 0) {
+          setSelectedMenuItem(availableItems[0])
+        }
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : 'Không tải được thực đơn')
       })
-  }, [])
+  }, [currentBranch])
+
+  // Filter menu by search
+  const filteredMenu = useMemo(() => {
+    if (!searchQuery.trim()) return menu
+    const query = searchQuery.toLowerCase()
+    return menu.filter((item) =>
+      item.name.toLowerCase().includes(query)
+    )
+  }, [menu, searchQuery])
+
+  // Select item when clicking in grid
+  const handleSelectItem = (item: MenuItem) => {
+    setSelectedMenuItem(item)
+    setQuantity(1)
+  }
 
   /** Bước 1: check-in khách vào bàn */
   const handleCheckIn = async () => {
@@ -77,9 +98,10 @@ export default function PosPage() {
     setError(null)
     setLoading(true)
     try {
+      const branchId = currentBranch?.id ?? 1
       const o = await createOrder({
         visitId: visit.id,
-        branchId: DEFAULT_BRANCH,
+        branchId,
       })
       setOrder(o)
       setCart([])
@@ -93,19 +115,37 @@ export default function PosPage() {
 
   /** Bước 3: thêm món vào order hiện tại */
   const handleAddItem = async () => {
-    if (!order) return
+    if (!order || !selectedMenuItem) return
     setError(null)
     setLoading(true)
     try {
-      const item = await addOrderItem(order.id, selectedItem, quantity)
+      const item = await addOrderItem(order.id, selectedMenuItem.id, quantity)
       setCart((prev) => [...prev, item])
-      setInfo(`Đã thêm món #${item.menuItemId} × ${item.quantity}`)
+      setInfo(`Đã thêm ${selectedMenuItem.name} × ${quantity}`)
+      setQuantity(1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Thêm món thất bại')
     } finally {
       setLoading(false)
     }
   }
+
+  /** Xóa món khỏi cart */
+  const handleRemoveItem = (itemId: number) => {
+    setCart((prev) => prev.filter((item) => item.id !== itemId))
+  }
+
+  /** Tăng/giảm số lượng */
+  const decrementQty = () => {
+    if (quantity > 1) setQuantity((q) => q - 1)
+  }
+
+  const incrementQty = () => {
+    setQuantity((q) => q + 1)
+  }
+
+  /** Tính tổng tiền */
+  const cartTotal = cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
 
   /** Bước 4: xác nhận order trước thanh toán */
   const handleConfirm = async () => {
@@ -131,7 +171,7 @@ export default function PosPage() {
     try {
       const payment = await payVisit(visit.id, payMethod)
       setInfo(
-        `Thanh toán thành công — ${payment.amount} (${payment.method}, ${payment.status})`,
+        `Thanh toán thành công — ${Number(payment.amount).toLocaleString('vi-VN')} đ (${payment.method}, ${payment.status})`,
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Thanh toán thất bại')
@@ -147,12 +187,16 @@ export default function PosPage() {
       <header className="page-header">
         <h1>POS</h1>
         <p>Check-in, gọi món và thanh toán</p>
+        {currentBranch && (
+          <p className="muted">Chi nhánh: {currentBranch.name}</p>
+        )}
       </header>
 
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
       {info && <div className="info-banner">{info}</div>}
 
       <div className="pos-layout">
+        {/* Section 1: Check-in */}
         <section className="pos-panel">
           <h2>1. Check-in</h2>
           <div className="form form--inline">
@@ -199,6 +243,7 @@ export default function PosPage() {
           )}
         </section>
 
+        {/* Section 2: Create Order */}
         <section className="pos-panel">
           <h2>2. Order</h2>
           <button
@@ -216,58 +261,147 @@ export default function PosPage() {
           )}
         </section>
 
-        <section className="pos-panel">
-          <h2>3. Thêm món</h2>
-          <div className="form form--inline">
-            <label className="field">
-              <span>Món</span>
-              <select
-                value={selectedItem}
-                onChange={(e) => setSelectedItem(Number(e.target.value))}
-              >
-                {menu.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} — {m.price}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field field--short">
-              <span>SL</span>
-              <input
-                type="number"
-                min={1}
-                value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
-              />
-            </label>
-            <button
-              type="button"
-              className="btn btn--secondary"
-              onClick={handleAddItem}
-              disabled={!order || loading}
-            >
-              Thêm
-            </button>
-          </div>
-          {cart.length > 0 && (
-            <ul className="cart-list">
-              {cart.map((c) => (
-                <li key={c.id}>
-                  {menuName(c.menuItemId)} × {c.quantity} — {c.unitPrice}
-                </li>
-              ))}
-            </ul>
+        {/* Section 3: Menu & Add Items - IMPROVED */}
+        <section className="pos-panel pos-panel--wide">
+          <h2>3. Chọn món</h2>
+          {!order ? (
+            <p className="muted">Vui lòng tạo order trước</p>
+          ) : (
+            <div className="menu-order-layout">
+              {/* Left: Menu Grid with Search */}
+              <div className="menu-section">
+                {/* Search Box */}
+                <div className="menu-search">
+                  <input
+                    type="text"
+                    placeholder="Tìm kiếm món..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="menu-search__input"
+                  />
+                </div>
+
+                {/* Menu Grid */}
+                <div className="menu-grid">
+                  {filteredMenu.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`menu-item-card ${
+                        selectedMenuItem?.id === item.id ? 'menu-item-card--selected' : ''
+                      }`}
+                      onClick={() => handleSelectItem(item)}
+                    >
+                      <div className="menu-item-card__name">{item.name}</div>
+                      <div className="menu-item-card__price">
+                        {Number(item.price).toLocaleString('vi-VN')} đ
+                      </div>
+                    </div>
+                  ))}
+                  {filteredMenu.length === 0 && (
+                    <p className="muted no-items">Không có món nào</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Right: Selected Item & Add to Cart */}
+              <div className="order-section">
+                {selectedMenuItem ? (
+                  <div className="selected-item">
+                    <h3>{selectedMenuItem.name}</h3>
+                    <p className="selected-item__price">
+                      {Number(selectedMenuItem.price).toLocaleString('vi-VN')} đ
+                    </p>
+
+                    {/* Quantity Controls */}
+                    <div className="quantity-controls">
+                      <button
+                        type="button"
+                        className="qty-btn"
+                        onClick={decrementQty}
+                        disabled={quantity <= 1}
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        className="qty-input"
+                        value={quantity}
+                        min={1}
+                        onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
+                      />
+                      <button
+                        type="button"
+                        className="qty-btn"
+                        onClick={incrementQty}
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    <p className="selected-item__subtotal">
+                      Thành tiền:{' '}
+                      <strong>
+                        {(selectedMenuItem.price * quantity).toLocaleString('vi-VN')} đ
+                      </strong>
+                    </p>
+
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--full"
+                      onClick={handleAddItem}
+                      disabled={loading}
+                    >
+                      Thêm vào order
+                    </button>
+                  </div>
+                ) : (
+                  <p className="muted">Chọn một món từ danh sách</p>
+                )}
+
+                {/* Cart */}
+                {cart.length > 0 && (
+                  <>
+                    <div className="cart-divider" />
+                    <h4>Order #{order?.id}</h4>
+                    <ul className="cart-list">
+                      {cart.map((c) => (
+                        <li key={c.id} className="cart-item">
+                          <span className="cart-item__name">{menuName(c.menuItemId)}</span>
+                          <span className="cart-item__qty">× {c.quantity}</span>
+                          <span className="cart-item__price">
+                            {Number(c.unitPrice * c.quantity).toLocaleString('vi-VN')} đ
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn--danger btn--tiny"
+                            onClick={() => handleRemoveItem(c.id)}
+                          >
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="cart-total">
+                      <strong>Tổng cộng:</strong>
+                      <strong className="cart-total__amount">
+                        {cartTotal.toLocaleString('vi-VN')} đ
+                      </strong>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
           )}
         </section>
 
+        {/* Section 4: Confirm & Pay */}
         <section className="pos-panel">
           <h2>4. Xác nhận &amp; thanh toán</h2>
           <button
             type="button"
             className="btn btn--secondary"
             onClick={handleConfirm}
-            disabled={!order || loading}
+            disabled={!order || order.status !== 'DRAFT' || loading}
           >
             Xác nhận order
           </button>
@@ -284,7 +418,7 @@ export default function PosPage() {
               type="button"
               className="btn btn--primary"
               onClick={handlePay}
-              disabled={!visit || loading}
+              disabled={!visit || order?.status !== 'CONFIRMED' || loading}
             >
               Thanh toán
             </button>

@@ -40,9 +40,19 @@ public class InventoryController {
         return mapper.toResponse(service.createIngredient(request));
     }
 
+    @PutMapping("/ingredients/{id}")
+    public IngredientResponse updateIngredient(@PathVariable Long id, @RequestBody IngredientRequest request) {
+        return mapper.toResponse(service.updateIngredient(id, request));
+    }
+
     @PostMapping("/ingredients/{id}/stock")
     public IngredientResponse addStock(@PathVariable Long id, @RequestBody StockRequest request) {
         return mapper.toResponse(service.addStock(id, request));
+    }
+
+    @PostMapping("/ingredients/{id}/reduce")
+    public IngredientResponse reduceStock(@PathVariable Long id, @RequestBody StockRequest request) {
+        return mapper.toResponse(service.reduceStock(id, request));
     }
 
     @GetMapping("/recipes/{menuItemId}")

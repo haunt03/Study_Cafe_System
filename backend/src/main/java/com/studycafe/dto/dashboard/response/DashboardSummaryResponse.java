@@ -7,6 +7,6 @@ import java.util.Map;
 public record DashboardSummaryResponse(
         BigDecimal revenueToday,
         Map<String, Integer> tableOccupancy,
-        List<Object> topItems
+        List<TopItemResponse> topItems
 ) {
 }
