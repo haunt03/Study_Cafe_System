@@ -51,6 +51,14 @@ export interface Area {
   comboDrinkNote: string | null
 }
 
+export interface Branch {
+  id: number
+  code: string
+  name: string
+  address: string | null
+  status: string
+}
+
 export interface CafeTable {
   id: number
   branchId: number
@@ -224,10 +232,16 @@ export interface ProfitReport {
   byHour: ProfitBucket[]
 }
 
+export interface TopItem {
+  name: string
+  quantitySold: number
+  revenue: number
+}
+
 export interface DashboardSummary {
   revenueToday: number
   tableOccupancy: Record<string, number>
-  topItems: unknown[]
+  topItems: TopItem[]
 }
 
 export interface ApiError {

@@ -60,6 +60,23 @@ public class Ingredient extends com.studycafe.domain.shared.BaseAggregate {
         stockQty = stockQty.add(qty);
     }
 
+    // Setters for update operations
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public void setUnit(String unit) {
+        this.unit = unit;
+    }
+
+    public void setStockQty(BigDecimal stockQty) {
+        this.stockQty = stockQty;
+    }
+
+    public void setReorderLevel(BigDecimal reorderLevel) {
+        this.reorderLevel = reorderLevel;
+    }
+
     public Long getBranchId() {
         return branchId;
     }

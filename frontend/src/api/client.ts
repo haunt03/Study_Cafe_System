@@ -1,4 +1,5 @@
 import type { ApiError } from '../types'
+import { handleTokenRefresh } from './tokenRefresh'
 
 const ACCESS_KEY = 'accessToken'
 const REFRESH_KEY = 'refreshToken'
@@ -50,7 +51,7 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
 }
 
 /**
- * Wrapper fetch chung — tự gắn Bearer token và xử lý lỗi API.
+ * Wrapper fetch chung — tự gắn Bearer token, xử lý lỗi API và tự động refresh token.
  */
 export async function apiFetch<T>(
   path: string,
@@ -70,11 +71,33 @@ export async function apiFetch<T>(
     }
   }
 
-  const res = await fetch(path, {
+  let res = await fetch(path, {
     ...rest,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
+
+  // Handle 401 - attempt token refresh and retry once
+  if (res.status === 401 && auth) {
+    const refreshResult = await handleTokenRefresh()
+    if (refreshResult.success && refreshResult.shouldRetry) {
+      // Retry with new token
+      const newToken = getAccessToken()
+      if (newToken) {
+        headers.set('Authorization', `Bearer ${newToken}`)
+        res = await fetch(path, {
+          ...rest,
+          headers,
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+        })
+      }
+    } else {
+      // Refresh failed - clear tokens and redirect to login
+      clearTokens()
+      window.location.href = '/login'
+      throw new ApiClientError('Session expired', 401)
+    }
+  }
 
   if (!res.ok) {
     const message = await parseError(res)

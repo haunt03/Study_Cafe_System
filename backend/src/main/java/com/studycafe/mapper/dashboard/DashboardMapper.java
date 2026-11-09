@@ -4,6 +4,8 @@ import com.studycafe.dto.dashboard.response.DashboardSummaryResponse;
 import com.studycafe.service.dashboard.DashboardService;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 @Component
 public class DashboardMapper {
 

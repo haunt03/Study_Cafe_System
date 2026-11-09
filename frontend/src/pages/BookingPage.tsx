@@ -3,10 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { confirmBooking, createBooking, listBookings, prepayBooking } from '../api/bookings'
 import { fetchTables, quoteTable } from '../api/facility'
 import { useAuth } from '../auth/AuthContext'
+import { useBranch } from '../auth/BranchContext'
 import ErrorBanner from '../components/ErrorBanner'
 import type { Booking, CafeTable, SeatQuote } from '../types'
 
-const DEFAULT_BRANCH = 1
 const DURATIONS = [60, 120, 180, 240]
 
 function pad(n: number): string {
@@ -28,6 +28,7 @@ function money(n: number): string {
 /** Đặt chỗ: chọn giờ, xem giá, trả trước hoặc giữ chỗ rồi thanh toán lúc checkout */
 export default function BookingPage() {
   const { userId, hasRole } = useAuth()
+  const { currentBranch } = useBranch()
   const [params] = useSearchParams()
   const presetTable = Number(params.get('tableId') ?? 0)
   const staff = hasRole('STAFF', 'MANAGER', 'ADMIN')
@@ -64,19 +65,20 @@ export default function BookingPage() {
   useEffect(() => {
     fetchTables()
       .then((data) => {
-        setTables(data)
-        if (presetTable && data.some((t) => t.id === presetTable)) {
+        const rows = currentBranch ? data.filter((t) => t.branchId === currentBranch.id) : data
+        setTables(rows)
+        if (presetTable && rows.some((t) => t.id === presetTable)) {
           setTableId(presetTable)
           return
         }
-        const empty = data.find((t) => t.status === 'EMPTY')
+        const empty = rows.find((t) => t.status === 'EMPTY')
         if (empty) setTableId(empty.id)
-        else if (data.length > 0) setTableId(data[0].id)
+        else if (rows.length > 0) setTableId(rows[0].id)
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : 'Không tải được bàn')
       })
-  }, [presetTable])
+  }, [presetTable, currentBranch])
 
   useEffect(() => {
     reloadMine()
@@ -95,7 +97,7 @@ export default function BookingPage() {
     setLoading(true)
     try {
       const booking = await createBooking({
-        branchId: DEFAULT_BRANCH,
+        branchId: currentBranch?.id ?? 1,
         tableId,
         customerId,
         startAt: toApi(startAt),

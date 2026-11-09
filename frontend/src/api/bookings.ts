@@ -9,6 +9,11 @@ export interface CreateBookingPayload {
   endAt: string
 }
 
+/** Lấy danh sách bookings */
+export function fetchBookings(): Promise<Booking[]> {
+  return apiFetch<Booking[]>('/api/v1/bookings')
+}
+
 /** Tạo booking mới cho khách */
 export function createBooking(payload: CreateBookingPayload): Promise<Booking> {
   return apiFetch<Booking>('/api/v1/bookings', {
@@ -41,5 +46,12 @@ export function prepayBooking(id: number, method: string): Promise<Payment> {
   return apiFetch<Payment>(`/api/v1/bookings/${id}/prepay`, {
     method: 'POST',
     body: { method },
+  })
+}
+
+/** Check-in khách từ booking */
+export function checkInBooking(id: number): Promise<unknown> {
+  return apiFetch(`/api/v1/bookings/${id}/check-in`, {
+    method: 'POST',
   })
 }

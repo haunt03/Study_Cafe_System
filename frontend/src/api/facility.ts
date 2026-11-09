@@ -1,5 +1,10 @@
 import { apiFetch } from './client'
-import type { Accessory, Area, CafeTable, Floor, FloorMap, SeatQuote } from '../types'
+import type { Accessory, Area, Branch, CafeTable, Floor, FloorMap, SeatQuote } from '../types'
+
+/** Lấy danh sách chi nhánh */
+export function fetchBranches(): Promise<Branch[]> {
+  return apiFetch<Branch[]>('/api/v1/branches')
+}
 
 export function fetchTables(): Promise<CafeTable[]> {
   return apiFetch<CafeTable[]>('/api/v1/tables')

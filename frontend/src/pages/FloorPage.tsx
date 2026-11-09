@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchFloorMap } from '../api/facility'
 import { useAuth } from '../auth/AuthContext'
+import { useBranch } from '../auth/BranchContext'
 import ErrorBanner from '../components/ErrorBanner'
 import type { Area, CafeTable, FloorMap, TableStatus } from '../types'
 
@@ -51,6 +52,7 @@ function countFree(tables: CafeTable[]): number {
 export default function FloorPage() {
   const navigate = useNavigate()
   const { hasRole } = useAuth()
+  const { currentBranch } = useBranch()
   const [floors, setFloors] = useState<FloorMap[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -60,7 +62,12 @@ export default function FloorPage() {
     let cancelled = false
     fetchFloorMap()
       .then((data) => {
-        if (!cancelled) setFloors(data)
+        if (!cancelled) {
+          const filtered = currentBranch
+            ? data.filter((floor) => floor.branchId === currentBranch.id)
+            : data
+          setFloors(filtered)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -73,7 +80,7 @@ export default function FloorPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [currentBranch])
 
   const selectedArea = useMemo(() => {
     if (!selected) return null
@@ -94,6 +101,7 @@ export default function FloorPage() {
       <header className="page-header">
         <h1>Sơ đồ bàn</h1>
         <p>Chọn tầng, xem khu còn trống, rồi chọn bàn để tiếp tục.</p>
+        {currentBranch && <p className="muted">Chi nhánh: {currentBranch.name}</p>}
       </header>
 
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
@@ -113,7 +121,7 @@ export default function FloorPage() {
       {loading ? (
         <p className="muted">Đang tải…</p>
       ) : floors.length === 0 ? (
-        <p className="muted">Chưa có tầng nào.</p>
+        <p className="muted">Chưa có tầng nào trong chi nhánh này.</p>
       ) : (
         <div className="floor-list">
           {floors.map((floor) => {

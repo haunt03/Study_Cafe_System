@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { fetchDashboardSummary, fetchProfitReport } from '../api/dashboard'
 import { fetchIngredients, updateIngredientCost, type Ingredient } from '../api/inventory'
 import ErrorBanner from '../components/ErrorBanner'
@@ -32,8 +32,8 @@ export default function DashboardPage() {
   const [ingredients, setIngredients] = useState<Ingredient[]>([])
   const [costs, setCosts] = useState<Record<number, string>>({})
   const [from, setFrom] = useState(daysAgo(6))
-  const [to, setTo] = useState(todayInput)
-  const [day, setDay] = useState(todayInput)
+  const [to, setTo] = useState(todayInput())
+  const [day, setDay] = useState(todayInput())
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -103,6 +103,12 @@ export default function DashboardPage() {
                 <span className="stat-block__label">Thu hôm nay</span>
                 <span className="stat-block__value">{money(summary.revenueToday)}</span>
               </div>
+              <div className="stat-block">
+                <span className="stat-block__label">Tổng bàn</span>
+                <span className="stat-block__value">
+                  {Object.values(summary.tableOccupancy).reduce((a, b) => a + b, 0)}
+                </span>
+              </div>
               {report && (
                 <div className="stat-block">
                   <span className="stat-block__label">Lợi nhuận khoảng đã chọn</span>
@@ -110,6 +116,32 @@ export default function DashboardPage() {
                 </div>
               )}
             </div>
+          )}
+
+          {summary && summary.topItems.length > 0 && (
+            <section className="pos-panel">
+              <h2>Top món bán chạy hôm nay</h2>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Tên món</th>
+                    <th>Đã bán</th>
+                    <th>Doanh thu</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summary.topItems.map((item, idx) => (
+                    <tr key={item.name}>
+                      <td>{idx + 1}</td>
+                      <td>{item.name}</td>
+                      <td>{item.quantitySold}</td>
+                      <td>{money(item.revenue)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
           )}
 
           {report && (
