@@ -1,22 +1,22 @@
 /* ——— Landing Page ——— */
 
-.landing {
+.landing.landing {
   min-height: 100vh;
   background: var(--color-surface);
   position: relative;
-  isolation: isolate;
 }
 
 /* Landing Background Image */
-.landing-bg {
-  position: absolute;
+.landing-bg.landing-bg {
+  position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background-image: url('/images/cafe-bg.svg');
+  background-image: url('/images/cafe-bg.png');
   background-size: cover;
-  background-position: center;
+  background-position: center top;
   background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 .landing-bg::after {
@@ -25,9 +25,9 @@
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(247, 248, 244, 0.88) 0%,
-    rgba(247, 248, 244, 0.93) 50%,
-    rgba(247, 248, 244, 0.9) 100%
+    rgba(247, 248, 244, 0.48) 0%,
+    rgba(247, 248, 244, 0.62) 50%,
+    rgba(247, 248, 244, 0.56) 100%
   );
 }
 

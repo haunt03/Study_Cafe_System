@@ -8,19 +8,19 @@
 
 -- Admin user
 INSERT INTO app_user (email, phone, password_hash, status, created_at)
-VALUES ('admin@studycafe.com', '0900000001', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZRGdjGj/n3.rsV7Jg6cGLYBwqYlC2', 'ACTIVE', NOW());
+VALUES ('admin@studycafe.com', '0900000001', '$2a$10$z9Ia42USHGr7rszPhb8vjOULOw5ZfjoD62T8KYozfxkGQfrkwpr8a', 'ACTIVE', NOW());
 
 -- Manager user
 INSERT INTO app_user (email, phone, password_hash, status, created_at)
-VALUES ('manager@studycafe.com', '0900000002', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZRGdjGj/n3.rsV7Jg6cGLYBwqYlC2', 'ACTIVE', NOW());
+VALUES ('manager@studycafe.com', '0900000002', '$2a$10$z9Ia42USHGr7rszPhb8vjOULOw5ZfjoD62T8KYozfxkGQfrkwpr8a', 'ACTIVE', NOW());
 
 -- Staff user
 INSERT INTO app_user (email, phone, password_hash, status, created_at)
-VALUES ('staff@studycafe.com', '0900000003', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZRGdjGj/n3.rsV7Jg6cGLYBwqYlC2', 'ACTIVE', NOW());
+VALUES ('staff@studycafe.com', '0900000003', '$2a$10$z9Ia42USHGr7rszPhb8vjOULOw5ZfjoD62T8KYozfxkGQfrkwpr8a', 'ACTIVE', NOW());
 
 -- Customer user
 INSERT INTO app_user (email, phone, password_hash, status, created_at)
-VALUES ('customer@studycafe.com', '0900000004', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZRGdjGj/n3.rsV7Jg6cGLYBwqYlC2', 'ACTIVE', NOW());
+VALUES ('customer@studycafe.com', '0900000004', '$2a$10$z9Ia42USHGr7rszPhb8vjOULOw5ZfjoD62T8KYozfxkGQfrkwpr8a', 'ACTIVE', NOW());
 
 -- Gán roles
 INSERT INTO user_role (user_id, role_id) VALUES (1, 1); -- admin = ADMIN
