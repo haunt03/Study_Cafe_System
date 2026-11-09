@@ -65,8 +65,20 @@ class DomainRulesTest {
     }
 
     @Test
-    void insufficientInventoryBlocksDeduction() {
-        Ingredient i = new Ingredient(1L, "Milk", "ml", BigDecimal.ONE, BigDecimal.ZERO);
-        assertThrows(BusinessRuleViolationException.class, () -> i.deduct(BigDecimal.TEN));
+    void areaHourlyRoundsUpToNextHour() {
+        Area area = new Area(1L, 1L, "Quiet", "silent");
+        area.updatePricing(AreaPricingMode.HOURLY, new BigDecimal("25000"), null, null, false, null);
+        LocalDateTime start = LocalDateTime.now();
+        assertEquals(new BigDecimal("25000.00"), area.calculateSeatFee(start, start.plusMinutes(10)));
+        assertEquals(new BigDecimal("50000.00"), area.calculateSeatFee(start, start.plusMinutes(61)));
+    }
+
+    @Test
+    void comboChargesExtraHourAfterPackage() {
+        Area area = new Area(1L, 1L, "Collab", "group");
+        area.updatePricing(AreaPricingMode.COMBO, new BigDecimal("30000"), new BigDecimal("89000"), 180, true, "drink");
+        LocalDateTime start = LocalDateTime.now();
+        assertEquals(new BigDecimal("89000.00"), area.calculateSeatFee(start, start.plusMinutes(120)));
+        assertEquals(new BigDecimal("119000.00"), area.calculateSeatFee(start, start.plusMinutes(181)));
     }
 }

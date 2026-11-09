@@ -36,17 +36,17 @@ User (AR)
 
 ```
 Branch (AR)
-  id, code, name, address, status
-
-Area (Entity under Branch hoặc AR theo chi nhánh)
-  id, branchId, name, description
-
-Table (AR)
-  id, branchId, areaId, code, capacity
-  status{EMPTY, BOOKED, CHECKIN, CLEANING, MAINTENANCE}
+  Floor
+    Area (pricingMode HOURLY|COMBO, hourlyRate, combo…)
+      Table
+        Accessory (LAMP, OUTLET, CHARGER, OTHER)
 ```
 
-**Rules:** Một bàn chỉ thuộc một khu vực. Không check-in nếu bàn ≠ EMPTY.
+**Rules:** Một khu thuộc một tầng; một bàn thuộc một khu. Walk-in check-in chỉ khi EMPTY; đặt trước BOOKED → CHECKIN.
+
+### Visit
+
+Check-in bắt đầu tính giờ. Trước checkout phải kiểm tra đủ phụ kiện bàn. OK → EMPTY; DAMAGED → MAINTENANCE. Phí ngồi theo giá khu.
 
 ### Booking
 
@@ -149,6 +149,7 @@ AuditLog: actorId, action, entityType, entityId, at, detail
 1. Một bàn chỉ có một Visit đang hoạt động.
 2. Một Booking chỉ gắn với một bàn tại cùng thời điểm (no overbook).
 3. Check-in tự động bắt đầu tính giờ.
-4. Thanh toán kết thúc Visit và giải phóng bàn.
+4. Thanh toán kết thúc Visit; bàn EMPTY nếu kiểm tra đồ OK, MAINTENANCE nếu hỏng.
 5. Điểm thành viên chỉ cộng sau thanh toán thành công.
 6. Mọi thao tác quan trọng phải ghi Audit Log.
+7. Không checkout khi chưa kiểm tra đủ phụ kiện của bàn.

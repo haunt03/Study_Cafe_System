@@ -15,6 +15,7 @@ public class VisitMapper {
                 visit.getCustomerId(),
                 visit.getBookingId(),
                 visit.getCheckedInAt(),
+                visit.getCheckedOutAt(),
                 visit.getStatus().name()
         );
     }

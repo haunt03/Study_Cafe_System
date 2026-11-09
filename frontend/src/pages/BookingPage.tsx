@@ -1,33 +1,74 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { createBooking } from '../api/bookings'
-import { fetchTables } from '../api/facility'
+import { Link, useSearchParams } from 'react-router-dom'
+import { confirmBooking, createBooking, listBookings, prepayBooking } from '../api/bookings'
+import { fetchTables, quoteTable } from '../api/facility'
 import { useAuth } from '../auth/AuthContext'
 import ErrorBanner from '../components/ErrorBanner'
-import type { CafeTable } from '../types'
+import type { Booking, CafeTable, SeatQuote } from '../types'
 
 const DEFAULT_BRANCH = 1
+const DURATIONS = [60, 120, 180, 240]
 
-/** Form đặt bàn — mặc định customerId = user đang đăng nhập */
+function pad(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function toInput(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function toApi(value: string): string {
+  return value.length === 16 ? `${value}:00` : value
+}
+
+function money(n: number): string {
+  return `${n.toLocaleString('vi-VN')} ₫`
+}
+
+/** Đặt chỗ: chọn giờ, xem giá, trả trước hoặc giữ chỗ rồi thanh toán lúc checkout */
 export default function BookingPage() {
-  const { userId } = useAuth()
+  const { userId, hasRole } = useAuth()
+  const [params] = useSearchParams()
+  const presetTable = Number(params.get('tableId') ?? 0)
+  const staff = hasRole('STAFF', 'MANAGER', 'ADMIN')
   const [tables, setTables] = useState<CafeTable[]>([])
-  const [tableId, setTableId] = useState<number>(0)
+  const [tableId, setTableId] = useState<number>(presetTable)
   const [customerId, setCustomerId] = useState(userId ?? 1)
-  const [startAt, setStartAt] = useState('')
+  const [startAt, setStartAt] = useState(() => toInput(new Date()))
+  const [duration, setDuration] = useState(120)
   const [endAt, setEndAt] = useState('')
+  const [method, setMethod] = useState('TRANSFER')
+  const [quote, setQuote] = useState<SeatQuote | null>(null)
+  const [mine, setMine] = useState<Booking[]>([])
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  // Đồng bộ customerId khi session có userId
   useEffect(() => {
     if (userId != null) setCustomerId(userId)
   }, [userId])
 
   useEffect(() => {
+    const start = new Date(startAt)
+    if (Number.isNaN(start.getTime())) return
+    setEndAt(toInput(new Date(start.getTime() + duration * 60_000)))
+  }, [startAt, duration])
+
+  const reloadMine = () => {
+    if (!customerId) return
+    listBookings(staff ? undefined : customerId)
+      .then(setMine)
+      .catch(() => setMine([]))
+  }
+
+  useEffect(() => {
     fetchTables()
       .then((data) => {
         setTables(data)
+        if (presetTable && data.some((t) => t.id === presetTable)) {
+          setTableId(presetTable)
+          return
+        }
         const empty = data.find((t) => t.status === 'EMPTY')
         if (empty) setTableId(empty.id)
         else if (data.length > 0) setTableId(data[0].id)
@@ -35,11 +76,20 @@ export default function BookingPage() {
       .catch((err) => {
         setError(err instanceof Error ? err.message : 'Không tải được bàn')
       })
-  }, [])
+  }, [presetTable])
 
-  /** Gửi yêu cầu tạo booking lên API */
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
+  useEffect(() => {
+    reloadMine()
+  }, [customerId, staff])
+
+  useEffect(() => {
+    if (!tableId || !startAt || !endAt) return
+    quoteTable(tableId, toApi(startAt), toApi(endAt))
+      .then(setQuote)
+      .catch(() => setQuote(null))
+  }, [tableId, startAt, endAt])
+
+  const submit = async (payNow: boolean) => {
     setError(null)
     setSuccess(null)
     setLoading(true)
@@ -48,22 +98,34 @@ export default function BookingPage() {
         branchId: DEFAULT_BRANCH,
         tableId,
         customerId,
-        startAt,
-        endAt,
+        startAt: toApi(startAt),
+        endAt: toApi(endAt),
       })
-      setSuccess(`Đặt bàn thành công — mã #${booking.id} (${booking.status})`)
+      if (payNow) {
+        const payment = await prepayBooking(booking.id, method)
+        setSuccess(`Đã giữ bàn #${booking.id} và thanh toán trước ${money(payment.amount)}`)
+      } else {
+        const confirmed = await confirmBooking(booking.id)
+        setSuccess(`Đã giữ chỗ #${confirmed.id} — thanh toán khi checkout`)
+      }
+      reloadMine()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Đặt bàn thất bại')
+      setError(err instanceof Error ? err.message : 'Đặt chỗ thất bại')
     } finally {
       setLoading(false)
     }
   }
 
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    void submit(true)
+  }
+
   return (
     <div className="page">
       <header className="page-header">
-        <h1>Đặt bàn</h1>
-        <p>Chọn bàn và khung giờ cho khách hàng</p>
+        <h1>Đặt chỗ</h1>
+        <p>Chọn bàn, thời lượng, xem giá rồi thanh toán trước để giữ chỗ.</p>
       </header>
 
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
@@ -71,60 +133,96 @@ export default function BookingPage() {
 
       <form className="form form--narrow" onSubmit={handleSubmit}>
         <label className="field">
-          <span>Chi nhánh</span>
-          <input type="number" value={DEFAULT_BRANCH} readOnly />
-        </label>
-
-        <label className="field">
           <span>Bàn</span>
-          <select
-            value={tableId}
-            onChange={(e) => setTableId(Number(e.target.value))}
-            required
-          >
+          <select value={tableId} onChange={(e) => setTableId(Number(e.target.value))} required>
             {tables.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.code} — {t.status} ({t.capacity} chỗ)
+                {t.code}
+                {t.areaName ? ` · ${t.areaName}` : ''} — {t.status}
               </option>
             ))}
           </select>
         </label>
 
-        <label className="field">
-          <span>Mã khách hàng (customerId)</span>
-          <input
-            type="number"
-            min={1}
-            value={customerId}
-            onChange={(e) => setCustomerId(Number(e.target.value))}
-            required
-          />
-        </label>
+        {staff && (
+          <label className="field">
+            <span>Mã khách</span>
+            <input
+              type="number"
+              min={1}
+              value={customerId}
+              onChange={(e) => setCustomerId(Number(e.target.value))}
+              required
+            />
+          </label>
+        )}
 
         <label className="field">
           <span>Bắt đầu</span>
-          <input
-            type="datetime-local"
-            value={startAt}
-            onChange={(e) => setStartAt(e.target.value)}
-            required
-          />
+          <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} required />
         </label>
+
+        <div className="chip-row">
+          {DURATIONS.map((minutes) => (
+            <button
+              key={minutes}
+              type="button"
+              className={`btn ${duration === minutes ? 'btn--primary' : 'btn--secondary'}`}
+              onClick={() => setDuration(minutes)}
+            >
+              {minutes / 60} giờ
+            </button>
+          ))}
+        </div>
 
         <label className="field">
           <span>Kết thúc</span>
-          <input
-            type="datetime-local"
-            value={endAt}
-            onChange={(e) => setEndAt(e.target.value)}
-            required
-          />
+          <input type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} required />
         </label>
 
-        <button type="submit" className="btn btn--primary" disabled={loading}>
-          {loading ? 'Đang gửi…' : 'Tạo booking'}
-        </button>
+        {quote && (
+          <p className="quote-box">
+            {quote.areaName} · {quote.pricingMode === 'COMBO' ? 'Combo' : `${money(quote.hourlyRate)}/giờ`}
+            <strong> Phí ngồi {money(quote.seatFee)}</strong>
+            <span className="muted"> · {quote.minutes} phút</span>
+          </p>
+        )}
+
+        <label className="field">
+          <span>Thanh toán trước</span>
+          <select value={method} onChange={(e) => setMethod(e.target.value)}>
+            <option value="TRANSFER">Chuyển khoản</option>
+            <option value="CARD">Thẻ</option>
+            <option value="CASH">Tiền mặt</option>
+          </select>
+        </label>
+
+        <div className="form form--inline">
+          <button type="submit" className="btn btn--primary" disabled={loading}>
+            {loading ? 'Đang gửi…' : 'Thanh toán trước và giữ chỗ'}
+          </button>
+          <button type="button" className="btn btn--secondary" disabled={loading} onClick={() => void submit(false)}>
+            Giữ chỗ, trả sau
+          </button>
+        </div>
       </form>
+
+      <section className="pos-panel">
+        <h2>{staff ? 'Đặt chỗ gần đây' : 'Lịch của tôi'}</h2>
+        {mine.length === 0 && <p className="muted">Chưa có lịch.</p>}
+        <ul className="ops-list">
+          {mine.slice(0, 8).map((b) => (
+            <li key={b.id}>
+              <Link to={`/orders/bookings/${b.id}`}>
+                #{b.id} · bàn {b.tableId} · {b.status}
+              </Link>
+              <span>
+                {new Date(b.startAt).toLocaleString('vi-VN')} → {new Date(b.endAt).toLocaleString('vi-VN')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   )
 }

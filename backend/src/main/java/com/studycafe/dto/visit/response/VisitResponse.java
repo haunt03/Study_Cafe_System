@@ -9,6 +9,7 @@ public record VisitResponse(
         Long customerId,
         Long bookingId,
         LocalDateTime checkedInAt,
+        LocalDateTime checkedOutAt,
         String status
 ) {
 }

@@ -42,9 +42,11 @@ public class OrderMapper {
         return new PaymentResponse(
                 payment.getId(),
                 payment.getVisitId(),
+                payment.getBookingId(),
                 payment.getAmount(),
                 payment.getMethod(),
                 payment.getStatus(),
+                payment.getKind(),
                 payment.getPaidAt()
         );
     }

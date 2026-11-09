@@ -12,8 +12,10 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/floor', label: 'Sơ đồ bàn' },
   { to: '/booking', label: 'Đặt bàn', roles: ['CUSTOMER', 'STAFF', 'MANAGER', 'ADMIN'] },
   { to: '/pos', label: 'POS', roles: ['STAFF', 'MANAGER', 'ADMIN'] },
-  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/orders', label: 'Danh sách đơn', roles: ['STAFF', 'MANAGER', 'ADMIN'] },
+  { to: '/dashboard', label: 'Doanh thu', roles: ['MANAGER', 'ADMIN'] },
   { to: '/menu', label: 'Thực đơn', roles: ['MANAGER', 'ADMIN'] },
+  { to: '/areas', label: 'Khu vực & giá', roles: ['ADMIN'] },
 ]
 
 /** Layout chính — điều hướng theo vai trò người dùng */

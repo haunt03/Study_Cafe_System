@@ -6,4 +6,8 @@ import java.util.Optional;
 
 public interface CafeTableRepository extends JpaRepository<CafeTable, Long> {
     Optional<CafeTable> findByBranchIdAndCode(Long branchId, String code);
+
+    boolean existsByAreaId(Long areaId);
+
+    long countByAreaId(Long areaId);
 }

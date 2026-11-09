@@ -86,6 +86,10 @@ public class Visit extends BaseAggregate {
         return checkedInAt;
     }
 
+    public LocalDateTime getCheckedOutAt() {
+        return checkedOutAt;
+    }
+
     public VisitStatus getStatus() {
         return status;
     }

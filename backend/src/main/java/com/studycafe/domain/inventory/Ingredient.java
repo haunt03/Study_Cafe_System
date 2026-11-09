@@ -27,6 +27,9 @@ public class Ingredient extends com.studycafe.domain.shared.BaseAggregate {
     @Column(name = "reorder_level", nullable = false)
     private BigDecimal reorderLevel;
 
+    @Column(name = "unit_cost", nullable = false)
+    private BigDecimal unitCost = BigDecimal.ZERO;
+
     protected Ingredient() {
     }
 
@@ -36,6 +39,7 @@ public class Ingredient extends com.studycafe.domain.shared.BaseAggregate {
         this.unit = unit;
         this.stockQty = stockQty;
         this.reorderLevel = reorderLevel;
+        this.unitCost = BigDecimal.ZERO;
     }
 
     /** Trừ tồn — BR: không cho âm kho. */
@@ -74,5 +78,16 @@ public class Ingredient extends com.studycafe.domain.shared.BaseAggregate {
 
     public BigDecimal getReorderLevel() {
         return reorderLevel;
+    }
+
+    public void setUnitCost(BigDecimal cost) {
+        if (cost == null || cost.signum() < 0) {
+            throw new BusinessRuleViolationException("Unit cost cannot be negative");
+        }
+        unitCost = cost;
+    }
+
+    public BigDecimal getUnitCost() {
+        return unitCost == null ? BigDecimal.ZERO : unitCost;
     }
 }

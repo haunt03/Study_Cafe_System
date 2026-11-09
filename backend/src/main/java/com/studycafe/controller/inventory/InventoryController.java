@@ -1,5 +1,6 @@
 package com.studycafe.controller.inventory;
 
+import com.studycafe.dto.inventory.request.CostRequest;
 import com.studycafe.dto.inventory.request.IngredientRequest;
 import com.studycafe.dto.inventory.request.RecipeRequest;
 import com.studycafe.dto.inventory.request.StockRequest;
@@ -43,6 +44,11 @@ public class InventoryController {
     @PostMapping("/ingredients/{id}/stock")
     public IngredientResponse addStock(@PathVariable Long id, @RequestBody StockRequest request) {
         return mapper.toResponse(service.addStock(id, request));
+    }
+
+    @PutMapping("/ingredients/{id}/cost")
+    public IngredientResponse updateCost(@PathVariable Long id, @RequestBody CostRequest request) {
+        return mapper.toResponse(service.updateCost(id, request.unitCost()));
     }
 
     @GetMapping("/recipes/{menuItemId}")

@@ -6,6 +6,7 @@ import com.studycafe.domain.inventory.RecipeLine;
 import com.studycafe.dto.inventory.request.IngredientRequest;
 import com.studycafe.dto.inventory.request.RecipeRequest;
 import com.studycafe.dto.inventory.request.StockRequest;
+import com.studycafe.exception.BusinessRuleViolationException;
 import com.studycafe.repository.inventory.IngredientRepository;
 import com.studycafe.repository.inventory.InventoryTransactionRepository;
 import com.studycafe.repository.inventory.RecipeLineRepository;
@@ -52,6 +53,14 @@ public class InventoryService {
         Ingredient ingredient = ingredients.findById(id).orElseThrow();
         ingredient.addStock(request.qty());
         transactions.save(new InventoryTransaction(id, "IN", request.qty(), "MANUAL", null));
+        return ingredient;
+    }
+
+    /** Cập nhật giá vốn đơn vị. Lần xuất kho sau ghi nhận vào lợi nhuận. */
+    public Ingredient updateCost(Long id, java.math.BigDecimal unitCost) {
+        Ingredient ingredient = ingredients.findById(id)
+                .orElseThrow(() -> new BusinessRuleViolationException("Ingredient not found"));
+        ingredient.setUnitCost(unitCost);
         return ingredient;
     }
 

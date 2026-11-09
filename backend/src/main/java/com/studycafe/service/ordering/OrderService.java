@@ -93,7 +93,8 @@ public class OrderService {
                         "OUT",
                         deductQty,
                         "ORDER",
-                        orderId
+                        orderId,
+                        ingredient.getUnitCost()
                 ));
             });
         }

@@ -12,6 +12,7 @@ import com.studycafe.repository.facility.CafeTableRepository;
 import com.studycafe.repository.visit.VisitRepository;
 import com.studycafe.service.audit.AuditService;
 import com.studycafe.service.identity.UserAdminService;
+import com.studycafe.domain.visit.VisitInspection;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,19 +31,22 @@ public class VisitService {
     private final BookingRepository bookings;
     private final UserAdminService users;
     private final AuditService audit;
+    private final InspectionService inspectionService;
 
     public VisitService(
             VisitRepository visits,
             CafeTableRepository tables,
             BookingRepository bookings,
             UserAdminService users,
-            AuditService audit
+            AuditService audit,
+            InspectionService inspectionService
     ) {
         this.visits = visits;
         this.tables = tables;
         this.bookings = bookings;
         this.users = users;
         this.audit = audit;
+        this.inspectionService = inspectionService;
     }
 
     /**
@@ -91,18 +95,40 @@ public class VisitService {
         return visit;
     }
 
+    /** Visit theo id, mọi trạng thái. */
+    public Visit required(Long visitId) {
+        return visits.findById(visitId)
+                .orElseThrow(() -> new BusinessRuleViolationException("Visit not found"));
+    }
+
+    /** Visit ACTIVE theo id (dùng khi tính phí trước checkout). */
+    public Visit activeVisit(Long visitId) {
+        Visit visit = visits.findById(visitId)
+                .orElseThrow(() -> new BusinessRuleViolationException("Visit not found"));
+        if (visit.getStatus() != VisitStatus.ACTIVE) {
+            throw new BusinessRuleViolationException("Visit is not active");
+        }
+        return visit;
+    }
+
     /** Visit đang active trên bàn. */
     public Visit active(Long tableId) {
         return visits.findByTableIdAndStatus(tableId, VisitStatus.ACTIVE)
                 .orElseThrow(() -> new BusinessRuleViolationException("No active visit"));
     }
 
-    /** Hoàn tất visit và trả bàn về EMPTY. */
+    /** Hoàn tất visit sau thanh toán — cần phiếu kiểm tra; hỏng → MAINTENANCE. */
     public Visit complete(Long visitId) {
         Visit visit = visits.findById(visitId)
                 .orElseThrow(() -> new BusinessRuleViolationException("Visit not found"));
+        VisitInspection inspection = inspectionService.requiredForCheckout(visitId);
         visit.complete(LocalDateTime.now());
-        tables.findById(visit.getTableId()).orElseThrow().free();
+        CafeTable table = tables.findById(visit.getTableId()).orElseThrow();
+        if (inspection.isAllOk()) {
+            table.free();
+        } else {
+            table.changeStatus(TableStatus.MAINTENANCE);
+        }
         return visit;
     }
 }

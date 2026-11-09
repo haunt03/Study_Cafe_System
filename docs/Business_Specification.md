@@ -31,28 +31,32 @@ Business Rule:
 - Email/SĐT duy nhất.
 - User bị khóa không được đăng nhập, đặt bàn hoặc check-in.
 
-4.2 Area & Table
-- Quản lý khu vực.
-- Quản lý bàn.
-Trạng thái:
+4.2 Floor, Area & Table
+- Quản lý tầng (Floor).
+- Quản lý khu vực thuộc một tầng.
+- Quản lý bàn thuộc một khu.
+- Mỗi bàn có danh sách phụ kiện (đèn học, ổ điện, sạc…).
+Trạng thái bàn:
 EMPTY, BOOKED, CHECKIN, CLEANING, MAINTENANCE.
 Rule:
-- Một bàn chỉ thuộc một khu vực.
-- Không check-in nếu bàn không ở trạng thái EMPTY.
+- Một khu chỉ thuộc một tầng; một bàn chỉ thuộc một khu vực.
+- Walk-in: không check-in nếu bàn không ở trạng thái EMPTY.
+- Đặt trước đã xác nhận: bàn BOOKED được check-in (BOOKED → CHECKIN).
+- Giá tính theo khu: HOURLY (theo giờ) hoặc COMBO (gói giờ ngồi + nước).
 
 4.3 Booking
-- Đặt bàn.
-- Xác nhận.
-- Hủy.
-- Booking hết hạn.
-Rule:
-- Không overbook.
-- Booking quá 15 phút chưa check-in => Expired.
+- Đặt bàn, xác nhận, hủy, hết hạn sau 15 phút chưa check-in.
+- Khách có thể trả trước phí ngồi theo giá khu (HOURLY/COMBO) để giữ chỗ. Khoản trả trước được trừ khi checkout.
+- Không overbook.
 
-4.4 Visit / Check-in
+4.4 Visit / Check-in / Check-out
 - Tạo Visit khi check-in.
 - Bắt đầu bộ đếm thời gian.
-- Kết thúc khi thanh toán.
+- Trước checkout: nhân viên kiểm tra toàn bộ phụ kiện của bàn.
+- Kết thúc khi thanh toán (sau khi đã kiểm tra đồ dùng).
+Rule:
+- Không thanh toán / checkout nếu chưa hoàn tất kiểm tra phụ kiện.
+- Nếu phát hiện hỏng: ghi nhận, bàn chuyển MAINTENANCE (không giải phóng EMPTY).
 
 4.5 Seat Time
 - Cấu hình gói thời gian.
@@ -93,11 +97,8 @@ Rule:
 - Voucher.
 
 4.11 Dashboard
-- Doanh thu.
-- Công suất bàn.
-- Top món.
-- Khách quay lại.
-- Tồn kho.
+- Doanh thu, giá vốn xuất kho và lợi nhuận theo ngày và theo giờ.
+- Công suất bàn, top món, khách quay lại, tồn kho.
 
 4.12 Notification
 - Booking.
@@ -109,8 +110,10 @@ Rule:
 - Một bàn chỉ có một Visit đang hoạt động.
 - Một Booking chỉ gắn với một bàn tại cùng thời điểm.
 - Check-in tự động bắt đầu tính giờ.
-- Thanh toán kết thúc Visit và giải phóng bàn.
-- Điểm thành viên chỉ cộng sau khi thanh toán thành công.
+- Thanh toán kết thúc Visit; giải phóng bàn EMPTY nếu kiểm tra đồ OK, hoặc MAINTENANCE nếu có hỏng hóc.
+- Không checkout khi chưa kiểm tra đủ phụ kiện của bàn.
+- Điểm thành viên chỉ cộng sau khi thanh toán thành công (kể cả trả trước).
+- Tiền trả trước được trừ vào hóa đơn checkout; phần chênh lệch (ngồi quá giờ hoặc gọi thêm món) thu lúc ra.
 - Mọi thao tác quan trọng phải ghi Audit Log.
 6. Phân quyền
 Customer: đăng ký, đặt bàn.
@@ -119,8 +122,10 @@ Manager: menu, kho, nhân viên, báo cáo.
 Admin: toàn quyền.
 7. Kiến trúc dữ liệu
 Branch
- ├─ Area
- │   └─ Table
+ ├─ Floor
+ │   └─ Area (giá HOURLY | COMBO)
+ │       └─ Table
+ │           └─ Accessory
  ├─ Booking
  ├─ Visit
  │   ├─ Order

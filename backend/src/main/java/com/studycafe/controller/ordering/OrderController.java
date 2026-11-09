@@ -6,6 +6,7 @@ import com.studycafe.dto.ordering.request.PayRequest;
 import com.studycafe.dto.ordering.response.OrderItemResponse;
 import com.studycafe.dto.ordering.response.OrderTicketResponse;
 import com.studycafe.dto.ordering.response.PaymentResponse;
+import com.studycafe.dto.ordering.response.VisitBillResponse;
 import com.studycafe.mapper.ordering.OrderMapper;
 import com.studycafe.service.ordering.OrderService;
 import com.studycafe.service.ordering.PaymentService;
@@ -50,6 +51,11 @@ public class OrderController {
     @GetMapping("/visits/{visitId}/orders")
     public List<OrderTicketResponse> list(@PathVariable Long visitId) {
         return mapper.toOrderResponseList(orders.listByVisit(visitId));
+    }
+
+    @GetMapping("/visits/{visitId}/bill")
+    public VisitBillResponse bill(@PathVariable Long visitId) {
+        return payments.preview(visitId);
     }
 
     @PostMapping("/payments/visits/{visitId}")

@@ -20,7 +20,8 @@ public class InventoryMapper {
                 ingredient.getName(),
                 ingredient.getUnit(),
                 ingredient.getStockQty(),
-                ingredient.getReorderLevel()
+                ingredient.getReorderLevel(),
+                ingredient.getUnitCost()
         );
     }
 

@@ -30,6 +30,10 @@ public class InventoryTransaction extends BaseAggregate {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /** Giá vốn đơn vị tại thời điểm xuất kho — dùng tính lợi nhuận. */
+    @Column(name = "unit_cost", nullable = false)
+    private BigDecimal unitCost;
+
     protected InventoryTransaction() {
     }
 
@@ -39,7 +43,13 @@ public class InventoryTransaction extends BaseAggregate {
         this.qty = qty;
         this.refType = refType;
         this.refId = refId;
+        this.unitCost = BigDecimal.ZERO;
         createdAt = LocalDateTime.now();
+    }
+
+    public InventoryTransaction(Long ingredientId, String type, BigDecimal qty, String refType, Long refId, BigDecimal unitCost) {
+        this(ingredientId, type, qty, refType, refId);
+        this.unitCost = unitCost == null ? BigDecimal.ZERO : unitCost;
     }
 
     public Long getIngredientId() {
@@ -64,5 +74,9 @@ public class InventoryTransaction extends BaseAggregate {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public BigDecimal getUnitCost() {
+        return unitCost == null ? BigDecimal.ZERO : unitCost;
     }
 }

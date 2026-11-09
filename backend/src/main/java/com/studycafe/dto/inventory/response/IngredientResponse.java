@@ -8,6 +8,7 @@ public record IngredientResponse(
         String name,
         String unit,
         BigDecimal stockQty,
-        BigDecimal reorderLevel
+        BigDecimal reorderLevel,
+        BigDecimal unitCost
 ) {
 }

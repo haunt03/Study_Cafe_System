@@ -1,5 +1,5 @@
 import { apiFetch } from './client'
-import type { Booking } from '../types'
+import type { Booking, Payment } from '../types'
 
 export interface CreateBookingPayload {
   branchId: number
@@ -28,5 +28,18 @@ export function confirmBooking(id: number): Promise<Booking> {
 export function cancelBooking(id: number): Promise<Booking> {
   return apiFetch<Booking>(`/api/v1/bookings/${id}/cancel`, {
     method: 'POST',
+  })
+}
+
+export function listBookings(customerId?: number): Promise<Booking[]> {
+  const query = customerId ? `?customerId=${customerId}` : ''
+  return apiFetch<Booking[]>(`/api/v1/bookings${query}`)
+}
+
+/** Trả trước phí ngồi và xác nhận giữ bàn */
+export function prepayBooking(id: number, method: string): Promise<Payment> {
+  return apiFetch<Payment>(`/api/v1/bookings/${id}/prepay`, {
+    method: 'POST',
+    body: { method },
   })
 }

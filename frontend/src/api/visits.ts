@@ -1,5 +1,5 @@
 import { apiFetch } from './client'
-import type { Visit } from '../types'
+import type { Inspection, Visit, VisitBill } from '../types'
 
 export interface CheckInPayload {
   tableId: number
@@ -19,3 +19,21 @@ export function checkIn(payload: CheckInPayload): Promise<Visit> {
 export function fetchActiveVisit(tableId: number): Promise<Visit> {
   return apiFetch<Visit>(`/api/v1/visits/active/${tableId}`)
 }
+
+/** Phí ngồi, món, tiền trả trước và số còn phải thu */
+export function fetchVisitBill(visitId: number): Promise<VisitBill> {
+  return apiFetch<VisitBill>(`/api/v1/visits/${visitId}/bill`)
+}
+
+/** Gửi phiếu kiểm tra phụ kiện trước checkout */
+export function submitInspection(
+  visitId: number,
+  inspectorId: number | null,
+  items: { accessoryId: number; result: 'OK' | 'DAMAGED'; note?: string }[],
+): Promise<Inspection> {
+  return apiFetch<Inspection>(`/api/v1/visits/${visitId}/inspection`, {
+    method: 'POST',
+    body: { inspectorId, items },
+  })
+}
+
