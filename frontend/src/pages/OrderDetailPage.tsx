@@ -37,7 +37,7 @@ export default function OrderDetailPage() {
   }, [id])
 
   return (
-    <div className="page">
+    <div className="page page--fill">
       <header className="page-header">
         <h1>Chi tiết đơn — Visit #{id}</h1>
         <p>
@@ -51,6 +51,7 @@ export default function OrderDetailPage() {
         </p>
       </header>
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      <div className="scroll-region scroll-region--plain">
       {loading && !detail ? (
         <p className="muted">Đang tải…</p>
       ) : detail ? (
@@ -161,6 +162,7 @@ export default function OrderDetailPage() {
           </section>
         </div>
       ) : null}
+      </div>
     </div>
   )
 }

@@ -7,6 +7,7 @@ import {
   updateArea,
   type AreaPayload,
 } from '../api/facility'
+import Dialog from '../components/Dialog'
 import ErrorBanner from '../components/ErrorBanner'
 import type { Area, Floor } from '../types'
 
@@ -55,6 +56,7 @@ export default function AreasAdminPage() {
   const [info, setInfo] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
 
   const floorName = useMemo(() => {
     const map = new Map(floors.map((f) => [f.id, f.name]))
@@ -109,6 +111,7 @@ export default function AreasAdminPage() {
         await updateArea(editingId, payload)
         setInfo('Đã cập nhật khu vực và giá')
       }
+      setFormOpen(false)
       resetForm()
       load()
     } catch (err) {
@@ -118,10 +121,20 @@ export default function AreasAdminPage() {
     }
   }
 
+  const openCreate = () => {
+    resetForm()
+    setFormOpen(true)
+  }
+
   const handleEdit = (area: Area) => {
     setEditingId(area.id)
     setForm(toForm(area))
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setFormOpen(true)
+  }
+
+  const closeEditor = () => {
+    setFormOpen(false)
+    resetForm()
   }
 
   const handleDelete = async (area: Area) => {
@@ -130,7 +143,7 @@ export default function AreasAdminPage() {
     try {
       await deleteArea(area.id)
       setInfo('Đã xóa khu vực')
-      if (editingId === area.id) resetForm()
+      if (editingId === area.id) closeEditor()
       load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Xóa thất bại')
@@ -138,17 +151,37 @@ export default function AreasAdminPage() {
   }
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <h1>Khu vực &amp; giá</h1>
-        <p>Admin: tạo / sửa / xóa khu theo tầng và setup giá theo giờ hoặc combo.</p>
+    <div className="page page--fill">
+      <header className="page-header page-header--split">
+        <div>
+          <h1>Khu vực &amp; giá</h1>
+          <p>Admin: tạo / sửa / xóa khu theo tầng và setup giá theo giờ hoặc combo.</p>
+        </div>
+        <button type="button" className="btn btn--primary" onClick={openCreate}>
+          Tạo khu vực
+        </button>
       </header>
 
-      <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {!formOpen && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {info && <div className="info-banner">{info}</div>}
 
-      <form className="form form--narrow area-form" onSubmit={handleSubmit}>
-        <h2>{editingId == null ? 'Thêm khu vực' : `Sửa khu #${editingId}`}</h2>
+      <Dialog
+        open={formOpen}
+        title={editingId == null ? 'Thêm khu vực' : `Sửa ${form.name || 'khu vực'}`}
+        onClose={closeEditor}
+        footer={
+          <>
+            <button type="button" className="btn btn--secondary" onClick={closeEditor}>
+              Hủy
+            </button>
+            <button type="submit" form="area-editor" className="btn btn--primary" disabled={saving}>
+              {saving ? 'Đang lưu…' : editingId == null ? 'Tạo khu' : 'Lưu giá'}
+            </button>
+          </>
+        }
+      >
+        <ErrorBanner message={error} onDismiss={() => setError(null)} />
+        <form id="area-editor" className="form" onSubmit={handleSubmit}>
 
         <label className="field">
           <span>Tầng</span>
@@ -255,22 +288,13 @@ export default function AreasAdminPage() {
           </>
         )}
 
-        <div className="form-actions">
-          <button type="submit" className="btn btn--primary" disabled={saving}>
-            {saving ? 'Đang lưu…' : editingId == null ? 'Tạo khu' : 'Lưu giá'}
-          </button>
-          {editingId != null && (
-            <button type="button" className="btn btn--secondary" onClick={resetForm}>
-              Hủy sửa
-            </button>
-          )}
-        </div>
-      </form>
+        </form>
+      </Dialog>
 
       {loading ? (
         <p className="muted">Đang tải…</p>
       ) : (
-        <div className="menu-table-wrap">
+        <div className="scroll-region scroll-region--table">
           <table className="data-table">
             <thead>
               <tr>
@@ -281,6 +305,11 @@ export default function AreasAdminPage() {
               </tr>
             </thead>
             <tbody>
+              {areas.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="muted">Chưa có khu vực. Bấm Tạo khu vực để thêm.</td>
+                </tr>
+              )}
               {areas.map((area) => (
                 <tr key={area.id}>
                   <td>{floorName(area.floorId)}</td>
@@ -295,12 +324,14 @@ export default function AreasAdminPage() {
                     {formatPrice(area)}
                   </td>
                   <td>
-                    <button type="button" className="btn btn--ghost" onClick={() => handleEdit(area)}>
-                      Sửa
-                    </button>
-                    <button type="button" className="btn btn--ghost" onClick={() => handleDelete(area)}>
-                      Xóa
-                    </button>
+                    <div className="table-actions">
+                      <button type="button" className="btn btn--secondary" onClick={() => handleEdit(area)}>
+                        Sửa
+                      </button>
+                      <button type="button" className="btn btn--secondary" onClick={() => handleDelete(area)}>
+                        Xóa
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

@@ -4,6 +4,7 @@ import { confirmBooking, createBooking, listBookings, prepayBooking } from '../a
 import { fetchTables, quoteTable } from '../api/facility'
 import { useAuth } from '../auth/AuthContext'
 import { useBranch } from '../auth/BranchContext'
+import Dialog from '../components/Dialog'
 import ErrorBanner from '../components/ErrorBanner'
 import type { Booking, CafeTable, SeatQuote } from '../types'
 
@@ -44,6 +45,7 @@ export default function BookingPage() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [formOpen, setFormOpen] = useState(presetTable > 0)
 
   useEffect(() => {
     if (userId != null) setCustomerId(userId)
@@ -111,6 +113,7 @@ export default function BookingPage() {
         setSuccess(`Đã giữ chỗ #${confirmed.id} — thanh toán khi checkout`)
       }
       reloadMine()
+      setFormOpen(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đặt chỗ thất bại')
     } finally {
@@ -124,16 +127,37 @@ export default function BookingPage() {
   }
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <h1>Đặt chỗ</h1>
-        <p>Chọn bàn, thời lượng, xem giá rồi thanh toán trước để giữ chỗ.</p>
+    <div className="page page--fill">
+      <header className="page-header page-header--split">
+        <div>
+          <h1>Đặt chỗ</h1>
+          <p>Chọn bàn, thời lượng, xem giá rồi thanh toán trước để giữ chỗ.</p>
+        </div>
+        <button type="button" className="btn btn--primary" onClick={() => setFormOpen(true)}>
+          Đặt chỗ mới
+        </button>
       </header>
 
-      <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {!formOpen && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {success && <div className="success-banner">{success}</div>}
 
-      <form className="form form--narrow" onSubmit={handleSubmit}>
+      <Dialog
+        open={formOpen}
+        title="Đặt chỗ mới"
+        onClose={() => setFormOpen(false)}
+        footer={
+          <>
+            <button type="button" className="btn btn--secondary" disabled={loading} onClick={() => void submit(false)}>
+              Giữ chỗ, trả sau
+            </button>
+            <button type="submit" form="booking-editor" className="btn btn--primary" disabled={loading}>
+              {loading ? 'Đang gửi…' : 'Thanh toán trước và giữ chỗ'}
+            </button>
+          </>
+        }
+      >
+        <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      <form id="booking-editor" className="form" onSubmit={handleSubmit}>
         <label className="field">
           <span>Bàn</span>
           <select value={tableId} onChange={(e) => setTableId(Number(e.target.value))} required>
@@ -199,21 +223,15 @@ export default function BookingPage() {
           </select>
         </label>
 
-        <div className="form form--inline">
-          <button type="submit" className="btn btn--primary" disabled={loading}>
-            {loading ? 'Đang gửi…' : 'Thanh toán trước và giữ chỗ'}
-          </button>
-          <button type="button" className="btn btn--secondary" disabled={loading} onClick={() => void submit(false)}>
-            Giữ chỗ, trả sau
-          </button>
-        </div>
       </form>
+      </Dialog>
 
-      <section className="pos-panel">
+      <section className="pos-panel page--fill">
         <h2>{staff ? 'Đặt chỗ gần đây' : 'Lịch của tôi'}</h2>
-        {mine.length === 0 && <p className="muted">Chưa có lịch.</p>}
+        <div className="scroll-region scroll-region--plain">
+        {mine.length === 0 && <p className="muted">Chưa có lịch. Bấm Đặt chỗ mới để giữ bàn.</p>}
         <ul className="ops-list">
-          {mine.slice(0, 8).map((b) => (
+          {mine.map((b) => (
             <li key={b.id}>
               <Link to={`/orders/bookings/${b.id}`}>
                 #{b.id} · bàn {b.tableId} · {b.status}
@@ -224,6 +242,7 @@ export default function BookingPage() {
             </li>
           ))}
         </ul>
+        </div>
       </section>
     </div>
   )

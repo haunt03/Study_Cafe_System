@@ -29,22 +29,25 @@ export default function OrdersPage() {
   }, [])
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <h1>Danh sách đơn</h1>
-        <p>Chưa bắt đầu (đặt trước) · Đang học · Đã hoàn thành hôm nay — bấm vào đơn để xem chi tiết</p>
+    <div className="page page--fill">
+      <header className="page-header page-header--split">
+        <div>
+          <h1>Danh sách đơn</h1>
+          <p>Chưa bắt đầu (đặt trước) · Đang học · Đã hoàn thành hôm nay — bấm vào đơn để xem chi tiết</p>
+        </div>
+        <button type="button" className="btn btn--secondary" onClick={load} disabled={loading}>
+          Làm mới
+        </button>
       </header>
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
-      <button type="button" className="btn btn--secondary" onClick={load} disabled={loading}>
-        Làm mới
-      </button>
       {loading && !board ? (
         <p className="muted">Đang tải…</p>
       ) : board ? (
-        <div className="ops-board">
+        <div className="ops-board ops-board--fill">
           <section className="ops-col">
             <h2>Chưa hoàn thành</h2>
             <p className="muted">Booking đã đặt, chưa tới giờ ngồi</p>
+            <div className="scroll-region scroll-region--plain">
             <ul className="ops-list">
               {board.upcoming.length === 0 && <li className="muted">Không có</li>}
               {board.upcoming.map((b) => (
@@ -57,10 +60,12 @@ export default function OrdersPage() {
                 </li>
               ))}
             </ul>
+            </div>
           </section>
           <section className="ops-col">
             <h2>Đang thực hiện</h2>
             <p className="muted">Khách đã check-in, đang tính giờ</p>
+            <div className="scroll-region scroll-region--plain">
             <ul className="ops-list">
               {board.inProgress.length === 0 && <li className="muted">Không có</li>}
               {board.inProgress.map((v) => (
@@ -73,10 +78,12 @@ export default function OrdersPage() {
                 </li>
               ))}
             </ul>
+            </div>
           </section>
           <section className="ops-col">
             <h2>Đã hoàn thành</h2>
             <p className="muted">Checkout trong ngày</p>
+            <div className="scroll-region scroll-region--plain">
             <ul className="ops-list">
               {board.completed.length === 0 && <li className="muted">Không có</li>}
               {board.completed.map((v) => (
@@ -89,6 +96,7 @@ export default function OrdersPage() {
                 </li>
               ))}
             </ul>
+            </div>
           </section>
         </div>
       ) : null}

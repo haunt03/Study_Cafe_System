@@ -97,7 +97,7 @@ export default function FloorPage() {
   }
 
   return (
-    <div className="page floor-page">
+    <div className="page page--fill floor-page">
       <header className="page-header">
         <h1>Sơ đồ bàn</h1>
         <p>Chọn tầng, xem khu còn trống, rồi chọn bàn để tiếp tục.</p>
@@ -118,6 +118,7 @@ export default function FloorPage() {
         </span>
       </div>
 
+      <div className="scroll-region scroll-region--plain">
       {loading ? (
         <p className="muted">Đang tải…</p>
       ) : floors.length === 0 ? (
@@ -178,6 +179,7 @@ export default function FloorPage() {
           })}
         </div>
       )}
+      </div>
 
       <footer className="seat-footer">
         <p>

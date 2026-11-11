@@ -253,7 +253,7 @@ export default function PosPage() {
   const menuName = (id: number) => menu.find((m) => m.id === id)?.name ?? `#${id}`
 
   return (
-    <div className="page">
+    <div className="page page--fill">
       <header className="page-header">
         <h1>POS</h1>
         <p>Check-in, gọi món và thanh toán</p>
@@ -265,6 +265,7 @@ export default function PosPage() {
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
       {info && <div className="info-banner">{info}</div>}
 
+      <div className="scroll-region scroll-region--plain">
       <div className="pos-layout">
         {/* Section 1: Check-in */}
         <section className="pos-panel">
@@ -559,6 +560,7 @@ export default function PosPage() {
             </button>
           </div>
         </section>
+      </div>
       </div>
     </div>
   )

@@ -39,8 +39,11 @@ export default function Layout() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand__title">Study Cafe</span>
-          <span className="brand__tagline">Quiet focus, warm coffee</span>
+          <span className="brand__mark" aria-hidden="true">S</span>
+          <span>
+            <span className="brand__title">Study Cafe</span>
+            <span className="brand__tagline">Vận hành quán</span>
+          </span>
         </div>
 
         <div className="sidebar__branch">

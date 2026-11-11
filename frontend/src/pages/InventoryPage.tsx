@@ -10,6 +10,7 @@ import {
   type InventoryTransaction,
 } from '../api/inventory'
 import { useBranch } from '../auth/BranchContext'
+import Dialog from '../components/Dialog'
 import ErrorBanner from '../components/ErrorBanner'
 
 type Tab = 'stock' | 'history'
@@ -152,14 +153,14 @@ export default function InventoryPage() {
   }
 
   return (
-    <div className="page">
+    <div className="page page--fill">
       <header className="page-header">
         <h1>Kho nguyên liệu</h1>
         <p>Quản lý tồn kho và công thức</p>
         {currentBranch && <p className="muted">Chi nhánh: {currentBranch.name}</p>}
       </header>
 
-      <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {!editing && !stockAdjust && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       {loading ? (
         <p className="muted">Đang tải…</p>
@@ -193,11 +194,31 @@ export default function InventoryPage() {
                 </button>
               </div>
 
-              {/* Add/Edit form */}
-              {editing && (
-                <div className="form-panel">
-                  <h3>{editing.isNew ? 'Thêm nguyên liệu' : 'Sửa nguyên liệu'}</h3>
-                  <div className="form form--inline">
+              <Dialog
+                open={editing != null}
+                title={editing?.isNew ? 'Thêm nguyên liệu' : 'Sửa nguyên liệu'}
+                onClose={() => setEditing(null)}
+                footer={
+                  <>
+                    <button type="button" className="btn btn--secondary" onClick={() => setEditing(null)}>
+                      Hủy
+                    </button>
+                    <button type="submit" form="ingredient-editor" className="btn btn--primary" disabled={saving}>
+                      {saving ? 'Đang lưu…' : 'Lưu'}
+                    </button>
+                  </>
+                }
+              >
+                <ErrorBanner message={error} onDismiss={() => setError(null)} />
+                {editing && (
+                  <form
+                    id="ingredient-editor"
+                    className="form"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      void handleSave()
+                    }}
+                  >
                     <label className="field">
                       <span>Tên</span>
                       <input
@@ -209,7 +230,7 @@ export default function InventoryPage() {
                         required
                       />
                     </label>
-                    <label className="field field--short">
+                    <label className="field">
                       <span>Đơn vị</span>
                       <input
                         type="text"
@@ -219,7 +240,7 @@ export default function InventoryPage() {
                         }
                       />
                     </label>
-                    <label className="field field--short">
+                    <label className="field">
                       <span>Tồn tối thiểu</span>
                       <input
                         type="number"
@@ -231,72 +252,56 @@ export default function InventoryPage() {
                         }
                       />
                     </label>
-                    <button
-                      type="button"
-                      className="btn btn--primary"
-                      onClick={handleSave}
-                      disabled={saving}
-                    >
-                      {saving ? 'Đang lưu…' : 'Lưu'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn--ghost"
-                      onClick={() => setEditing(null)}
-                    >
+                  </form>
+                )}
+              </Dialog>
+
+              <Dialog
+                open={stockAdjust != null}
+                title={stockAdjust?.type === 'reduce' ? 'Trừ kho' : 'Nhập kho'}
+                onClose={() => setStockAdjust(null)}
+                footer={
+                  <>
+                    <button type="button" className="btn btn--secondary" onClick={() => setStockAdjust(null)}>
                       Hủy
                     </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Stock adjust form */}
-              {stockAdjust && (
-                <div className="form-panel">
-                  <h3>{stockAdjust.type === 'add' ? 'Nhập kho' : 'Trừ kho'}</h3>
-                  <div className="form form--inline">
+                    <button type="submit" form="stock-editor" className="btn btn--primary" disabled={saving}>
+                      {saving ? 'Đang xử lý…' : stockAdjust?.type === 'reduce' ? 'Trừ kho' : 'Nhập kho'}
+                    </button>
+                  </>
+                }
+              >
+                <ErrorBanner message={error} onDismiss={() => setError(null)} />
+                {stockAdjust && (
+                  <form
+                    id="stock-editor"
+                    className="form"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      void handleStockAdjust()
+                    }}
+                  >
                     <label className="field">
                       <span>Nguyên liệu</span>
-                      <input
-                        type="text"
-                        value={getIngredientName(stockAdjust.ingredientId)}
-                        readOnly
-                      />
+                      <input type="text" value={getIngredientName(stockAdjust.ingredientId)} readOnly />
                     </label>
-                    <label className="field field--short">
+                    <label className="field">
                       <span>Số lượng</span>
                       <input
                         type="number"
                         min="1"
                         value={stockAdjust.qty}
                         onChange={(e) =>
-                          setStockAdjust((prev) =>
-                            prev && { ...prev, qty: e.target.value }
-                          )
+                          setStockAdjust((prev) => prev && { ...prev, qty: e.target.value })
                         }
                         required
                       />
                     </label>
-                    <button
-                      type="button"
-                      className="btn btn--primary"
-                      onClick={handleStockAdjust}
-                      disabled={saving}
-                    >
-                      {saving ? 'Đang xử lý…' : stockAdjust.type === 'add' ? 'Nhập kho' : 'Trừ kho'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn--ghost"
-                      onClick={() => setStockAdjust(null)}
-                    >
-                      Hủy
-                    </button>
-                  </div>
-                </div>
-              )}
+                  </form>
+                )}
+              </Dialog>
 
-              {/* Ingredients table */}
+              <div className="scroll-region scroll-region--table">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -361,10 +366,12 @@ export default function InventoryPage() {
                   )}
                 </tbody>
               </table>
+              </div>
             </>
           )}
 
           {tab === 'history' && (
+            <div className="scroll-region scroll-region--table">
             <table className="data-table">
               <thead>
                 <tr>
@@ -406,6 +413,7 @@ export default function InventoryPage() {
                 )}
               </tbody>
             </table>
+            </div>
           )}
         </>
       )}

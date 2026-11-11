@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import { fetchDashboardSummary, fetchProfitReport } from '../api/dashboard'
 import { fetchIngredients, updateIngredientCost, type Ingredient } from '../api/inventory'
+import Dialog from '../components/Dialog'
 import ErrorBanner from '../components/ErrorBanner'
 import type { DashboardSummary, ProfitBucket, ProfitReport } from '../types'
 
@@ -36,6 +37,7 @@ export default function DashboardPage() {
   const [day, setDay] = useState(todayInput())
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [costsOpen, setCostsOpen] = useState(false)
 
   const load = () => {
     setLoading(true)
@@ -61,10 +63,15 @@ export default function DashboardPage() {
   }, [])
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <h1>Doanh thu</h1>
-        <p>Tiền thu, giá vốn xuất kho và lợi nhuận theo ngày hoặc theo giờ.</p>
+    <div className="page page--fill">
+      <header className="page-header page-header--split">
+        <div>
+          <h1>Doanh thu</h1>
+          <p>Tiền thu, giá vốn xuất kho và lợi nhuận theo ngày hoặc theo giờ.</p>
+        </div>
+        <button type="button" className="btn btn--secondary" onClick={() => setCostsOpen(true)}>
+          Giá vốn nguyên liệu
+        </button>
       </header>
 
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
@@ -93,10 +100,54 @@ export default function DashboardPage() {
         </button>
       </form>
 
+      <Dialog
+        open={costsOpen}
+        title="Giá vốn nguyên liệu"
+        onClose={() => setCostsOpen(false)}
+      >
+        <ErrorBanner message={error} onDismiss={() => setError(null)} />
+        <p className="muted">Lợi nhuận = doanh thu − giá vốn lúc xuất kho. Đổi giá chỉ áp dụng cho lần bán sau.</p>
+        {ingredients.length === 0 && <p className="muted">Chưa có nguyên liệu.</p>}
+        <ul className="cost-list">
+          {ingredients.map((item) => (
+            <li key={item.id}>
+              <div>
+                <strong>{item.name}</strong>
+                <p className="muted">Tồn {item.stockQty} {item.unit}</p>
+              </div>
+              <label className="field">
+                <span>Giá vốn</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={costs[item.id] ?? '0'}
+                  onChange={(e) => setCosts((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={async () => {
+                  try {
+                    const saved = await updateIngredientCost(item.id, Number(costs[item.id] ?? 0))
+                    setIngredients((prev) => prev.map((row) => (row.id === saved.id ? saved : row)))
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Không lưu được giá vốn')
+                  }
+                }}
+              >
+                Lưu
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Dialog>
+
       {loading && !report ? (
         <p className="muted">Đang tải…</p>
       ) : (
-        <>
+        <div className="scroll-region scroll-region--plain">
           {summary && (
             <div className="dashboard-grid">
               <div className="stat-block">
@@ -145,9 +196,10 @@ export default function DashboardPage() {
           )}
 
           {report && (
-            <>
+            <div className="report-grid">
               <section className="pos-panel">
                 <h2>Theo ngày</h2>
+                <div className="report-scroll">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -168,9 +220,11 @@ export default function DashboardPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </section>
               <section className="pos-panel">
                 <h2>Theo giờ · {report.day}</h2>
+                <div className="report-scroll">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -193,11 +247,12 @@ export default function DashboardPage() {
                       ))}
                   </tbody>
                 </table>
+                </div>
                 {report.byHour.every((row) => Number(row.revenue) === 0 && Number(row.cogs) === 0) && (
                   <p className="muted">Ngày này chưa có thu hoặc xuất kho.</p>
                 )}
               </section>
-            </>
+            </div>
           )}
 
           {summary && (
@@ -214,44 +269,7 @@ export default function DashboardPage() {
             </div>
           )}
 
-          <section className="pos-panel">
-            <h2>Giá vốn nguyên liệu</h2>
-            <p className="muted">Lợi nhuận = doanh thu − giá vốn lúc xuất kho. Đổi giá chỉ áp dụng cho lần bán sau.</p>
-            {ingredients.length === 0 && <p className="muted">Chưa có nguyên liệu.</p>}
-            <ul className="ops-list">
-              {ingredients.map((item) => (
-                <li key={item.id}>
-                  <span>
-                    {item.name} · tồn {item.stockQty} {item.unit}
-                  </span>
-                  <span className="form form--inline">
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={costs[item.id] ?? '0'}
-                      onChange={(e) => setCosts((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn--secondary"
-                      onClick={async () => {
-                        try {
-                          const saved = await updateIngredientCost(item.id, Number(costs[item.id] ?? 0))
-                          setIngredients((prev) => prev.map((row) => (row.id === saved.id ? saved : row)))
-                        } catch (err) {
-                          setError(err instanceof Error ? err.message : 'Không lưu được giá vốn')
-                        }
-                      }}
-                    >
-                      Lưu
-                    </button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </>
+        </div>
       )}
     </div>
   )

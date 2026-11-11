@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../api/client'
+import Dialog from '../components/Dialog'
 import ErrorBanner from '../components/ErrorBanner'
 
 interface User {
@@ -117,19 +118,57 @@ export default function UsersPage() {
     return new Date(dateStr).toLocaleDateString('vi-VN')
   }
 
+  const editingUser = users.find((user) => user.id === editingRoles) ?? null
+
   return (
-    <div className="page">
+    <div className="page page--fill">
       <header className="page-header">
         <h1>Người dùng</h1>
         <p>Quản lý tài khoản và phân quyền</p>
       </header>
 
-      <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {editingRoles == null && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+
+      <Dialog
+        open={editingUser != null}
+        title={editingUser ? `Phân quyền · ${editingUser.email}` : 'Phân quyền'}
+        onClose={() => setEditingRoles(null)}
+        footer={
+          <>
+            <button type="button" className="btn btn--secondary" onClick={() => setEditingRoles(null)}>
+              Hủy
+            </button>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => editingUser && void handleSaveRoles(editingUser.id)}
+              disabled={!editingUser || actionLoading === editingUser.id}
+            >
+              {editingUser && actionLoading === editingUser.id ? 'Đang lưu…' : 'Lưu quyền'}
+            </button>
+          </>
+        }
+      >
+        <ErrorBanner message={error} onDismiss={() => setError(null)} />
+        <div className="role-checkboxes">
+          {allRoles.map((role) => (
+            <label key={role} className="role-checkbox">
+              <input
+                type="checkbox"
+                checked={selectedRoles.includes(role)}
+                onChange={() => toggleRole(role)}
+              />
+              {role}
+            </label>
+          ))}
+        </div>
+      </Dialog>
 
       {loading ? (
         <p className="muted">Đang tải…</p>
       ) : (
-        <table className="data-table">
+        <div className="scroll-region scroll-region--table">
+        <table className="data-table data-table--wide">
           <thead>
             <tr>
               <th>ID</th>
@@ -155,85 +194,51 @@ export default function UsersPage() {
                   </span>
                 </td>
                 <td>
-                  {editingRoles === user.id ? (
-                    <div className="role-editor">
-                      <div className="role-checkboxes">
-                        {allRoles.map((role) => (
-                          <label key={role} className="role-checkbox">
-                            <input
-                              type="checkbox"
-                              checked={selectedRoles.includes(role)}
-                              onChange={() => toggleRole(role)}
-                            />
-                            {role}
-                          </label>
-                        ))}
-                      </div>
-                      <div className="role-actions">
-                        <button
-                          type="button"
-                          className="btn btn--small btn--primary"
-                          onClick={() => handleSaveRoles(user.id)}
-                          disabled={actionLoading === user.id}
-                        >
-                          Lưu
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--small"
-                          onClick={() => setEditingRoles(null)}
-                        >
-                          Hủy
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <span className="roles-list">
-                      {(userRoles[user.id] || []).map((role) => (
-                        <span key={role} className="badge badge--muted">
-                          {role}
-                        </span>
-                      ))}
-                    </span>
-                  )}
+                  <span className="roles-list">
+                    {(userRoles[user.id] || []).length === 0 && <span className="muted">Chưa gán</span>}
+                    {(userRoles[user.id] || []).map((role) => (
+                      <span key={role} className="badge badge--muted">
+                        {role}
+                      </span>
+                    ))}
+                  </span>
                 </td>
                 <td>{formatDate(user.createdAt)}</td>
                 <td>
-                  {editingRoles !== user.id && (
-                    <>
-                      {user.status === 'ACTIVE' ? (
-                        <button
-                          type="button"
-                          className="btn btn--small btn--danger"
-                          onClick={() => handleLock(user.id)}
-                          disabled={actionLoading === user.id}
-                        >
-                          Khóa
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn--small btn--secondary"
-                          onClick={() => handleUnlock(user.id)}
-                          disabled={actionLoading === user.id}
-                        >
-                          Mở khóa
-                        </button>
-                      )}
+                  <div className="table-actions">
+                    {user.status === 'ACTIVE' ? (
                       <button
                         type="button"
-                        className="btn btn--small"
-                        onClick={() => startEditRoles(user.id)}
+                        className="btn btn--danger"
+                        onClick={() => handleLock(user.id)}
+                        disabled={actionLoading === user.id}
                       >
-                        Phân quyền
+                        Khóa
                       </button>
-                    </>
-                  )}
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn--secondary"
+                        onClick={() => handleUnlock(user.id)}
+                        disabled={actionLoading === user.id}
+                      >
+                        Mở khóa
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn--secondary"
+                      onClick={() => startEditRoles(user.id)}
+                    >
+                      Phân quyền
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   )

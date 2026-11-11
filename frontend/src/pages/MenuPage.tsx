@@ -10,6 +10,7 @@ import {
   type MenuCategory,
 } from '../api/menu'
 import { useBranch } from '../auth/BranchContext'
+import Dialog from '../components/Dialog'
 import ErrorBanner from '../components/ErrorBanner'
 import type { MenuItem } from '../types'
 
@@ -197,14 +198,16 @@ export default function MenuPage() {
     categories.find((c) => c.id === categoryId)?.name ?? `Danh mục #${categoryId}`
 
   return (
-    <div className="page">
+    <div className="page page--fill">
       <header className="page-header">
         <h1>Thực đơn</h1>
         <p>Quản lý danh mục và món ăn</p>
         {currentBranch && <p className="muted">Chi nhánh: {currentBranch.name}</p>}
       </header>
 
-      <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {!editingCategory && !editingItem && (
+        <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      )}
 
       {loading ? (
         <p className="muted">Đang tải…</p>
@@ -227,11 +230,31 @@ export default function MenuPage() {
             </button>
           </div>
 
-          {/* Category form */}
-          {editingCategory && (
-            <div className="form-panel">
-              <h3>{editingCategory.isNew ? 'Thêm danh mục' : 'Sửa danh mục'}</h3>
-              <div className="form form--inline">
+          <Dialog
+            open={editingCategory != null}
+            title={editingCategory?.isNew ? 'Thêm danh mục' : 'Sửa danh mục'}
+            onClose={() => setEditingCategory(null)}
+            footer={
+              <>
+                <button type="button" className="btn btn--secondary" onClick={() => setEditingCategory(null)}>
+                  Hủy
+                </button>
+                <button type="submit" form="category-editor" className="btn btn--primary" disabled={saving}>
+                  {saving ? 'Đang lưu…' : 'Lưu'}
+                </button>
+              </>
+            }
+          >
+            <ErrorBanner message={error} onDismiss={() => setError(null)} />
+            {editingCategory && (
+              <form
+                id="category-editor"
+                className="form"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void handleSaveCategory()
+                }}
+              >
                 <label className="field">
                   <span>Tên</span>
                   <input
@@ -243,7 +266,7 @@ export default function MenuPage() {
                     required
                   />
                 </label>
-                <label className="field field--short">
+                <label className="field">
                   <span>Thứ tự</span>
                   <input
                     type="number"
@@ -255,18 +278,90 @@ export default function MenuPage() {
                     }
                   />
                 </label>
-                <button type="button" className="btn btn--primary" onClick={handleSaveCategory} disabled={saving}>
-                  {saving ? 'Đang lưu…' : 'Lưu'}
-                </button>
-                <button type="button" className="btn btn--ghost" onClick={() => setEditingCategory(null)}>
+              </form>
+            )}
+          </Dialog>
+
+          <Dialog
+            open={editingItem != null}
+            title={
+              editingItem
+                ? `${editingItem.isNew ? 'Thêm món' : 'Sửa món'} · ${getCategoryName(editingItem.categoryId)}`
+                : 'Món'
+            }
+            onClose={() => setEditingItem(null)}
+            footer={
+              <>
+                <button type="button" className="btn btn--secondary" onClick={() => setEditingItem(null)}>
                   Hủy
                 </button>
-              </div>
-            </div>
-          )}
+                <button type="submit" form="item-editor" className="btn btn--primary" disabled={saving}>
+                  {saving ? 'Đang lưu…' : 'Lưu'}
+                </button>
+              </>
+            }
+          >
+            <ErrorBanner message={error} onDismiss={() => setError(null)} />
+            {editingItem && (
+              <form
+                id="item-editor"
+                className="form"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void handleSaveItem()
+                }}
+              >
+                <label className="field">
+                  <span>Tên món</span>
+                  <input
+                    type="text"
+                    value={editingItem.name}
+                    onChange={(e) =>
+                      setEditingItem((prev) => prev && { ...prev, name: e.target.value })
+                    }
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>Giá (đ)</span>
+                  <input
+                    type="number"
+                    value={editingItem.price}
+                    onChange={(e) =>
+                      setEditingItem((prev) => prev && { ...prev, price: e.target.value })
+                    }
+                    required
+                  />
+                </label>
+                <label className="field field--check">
+                  <input
+                    type="checkbox"
+                    checked={editingItem.soldOut}
+                    onChange={(e) =>
+                      setEditingItem((prev) => prev && { ...prev, soldOut: e.target.checked })
+                    }
+                  />
+                  Hết hàng
+                </label>
+                <label className="field field--check">
+                  <input
+                    type="checkbox"
+                    checked={editingItem.active}
+                    onChange={(e) =>
+                      setEditingItem((prev) => prev && { ...prev, active: e.target.checked })
+                    }
+                  />
+                  Đang bán
+                </label>
+              </form>
+            )}
+          </Dialog>
 
-          {/* Categories and items */}
+          <div className="scroll-region scroll-region--plain">
           <div className="menu-categories">
+            {categories.filter((cat) => !currentBranch || cat.branchId === currentBranch.id).length === 0 && (
+              <p className="muted">Chưa có danh mục. Bấm + Danh mục để thêm.</p>
+            )}
             {categories
               .filter((cat) => !currentBranch || cat.branchId === currentBranch.id)
               .map((cat) => (
@@ -285,63 +380,6 @@ export default function MenuPage() {
                       </button>
                     </div>
                   </div>
-
-                  {/* Item form */}
-                  {editingItem && editingItem.categoryId === cat.id && (
-                    <div className="form-panel">
-                      <h4>{editingItem.isNew ? 'Thêm món' : 'Sửa món'}</h4>
-                      <div className="form form--inline">
-                        <label className="field">
-                          <span>Tên món</span>
-                          <input
-                            type="text"
-                            value={editingItem.name}
-                            onChange={(e) =>
-                              setEditingItem((prev) => prev && { ...prev, name: e.target.value })
-                            }
-                            required
-                          />
-                        </label>
-                        <label className="field field--short">
-                          <span>Giá (đ)</span>
-                          <input
-                            type="number"
-                            value={editingItem.price}
-                            onChange={(e) =>
-                              setEditingItem((prev) => prev && { ...prev, price: e.target.value })
-                            }
-                            required
-                          />
-                        </label>
-                        <label className="field field--checkbox">
-                          <span>Hết hàng</span>
-                          <input
-                            type="checkbox"
-                            checked={editingItem.soldOut}
-                            onChange={(e) =>
-                              setEditingItem((prev) => prev && { ...prev, soldOut: e.target.checked })
-                            }
-                          />
-                        </label>
-                        <label className="field field--checkbox">
-                          <span>Hoạt động</span>
-                          <input
-                            type="checkbox"
-                            checked={editingItem.active}
-                            onChange={(e) =>
-                              setEditingItem((prev) => prev && { ...prev, active: e.target.checked })
-                            }
-                          />
-                        </label>
-                        <button type="button" className="btn btn--primary" onClick={handleSaveItem} disabled={saving}>
-                          {saving ? 'Đang lưu…' : 'Lưu'}
-                        </button>
-                        <button type="button" className="btn btn--ghost" onClick={() => setEditingItem(null)}>
-                          Hủy
-                        </button>
-                      </div>
-                    </div>
-                  )}
 
                   {/* Items table */}
                   <table className="data-table">
@@ -402,6 +440,7 @@ export default function MenuPage() {
                   </table>
                 </div>
               ))}
+          </div>
           </div>
         </>
       )}
