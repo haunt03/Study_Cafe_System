@@ -43,10 +43,30 @@ public class Booking extends BaseAggregate {
     @Column(name = "expired_at")
     private LocalDateTime expiredAt;
 
+    @Column(name = "placed_at", nullable = false)
+    private LocalDateTime placedAt;
+
+    @Column(nullable = false)
+    private boolean prepaid;
+
+    @Column(name = "combo_id")
+    private Long comboId;
+
     protected Booking() {
     }
 
     public Booking(Long branchId, Long tableId, Long customerId, LocalDateTime startAt, LocalDateTime endAt) {
+        this(branchId, tableId, customerId, startAt, endAt, LocalDateTime.now());
+    }
+
+    public Booking(
+            Long branchId,
+            Long tableId,
+            Long customerId,
+            LocalDateTime startAt,
+            LocalDateTime endAt,
+            LocalDateTime placedAt
+    ) {
         if (!endAt.isAfter(startAt)) {
             throw new BusinessRuleViolationException("Booking end must be after start");
         }
@@ -55,6 +75,8 @@ public class Booking extends BaseAggregate {
         this.customerId = customerId;
         this.startAt = startAt;
         this.endAt = endAt;
+        this.placedAt = placedAt;
+        this.prepaid = false;
         status = BookingStatus.PENDING;
     }
 
@@ -76,13 +98,22 @@ public class Booking extends BaseAggregate {
         cancelledAt = at;
     }
 
+    /** Trả trước giữ chỗ đến hết giờ grace sau startAt. */
+    public void markPrepaid() {
+        prepaid = true;
+    }
+
+    public void attachCombo(Long comboId) {
+        this.comboId = comboId;
+    }
+
     /**
-     * BR: booking hết hạn nếu quá 15 phút sau startAt mà vẫn PENDING/CONFIRMED.
+     * Chưa trả trước: giữ chỗ 15 phút kể từ lúc đặt.
+     * Đã trả trước: hủy nếu quá 15 phút sau startAt mà chưa check-in.
      * @return true nếu vừa chuyển sang EXPIRED
      */
-    public boolean expireAfter15Minutes(LocalDateTime now) {
-        if ((status == BookingStatus.PENDING || status == BookingStatus.CONFIRMED)
-                && now.isAfter(startAt.plusMinutes(15))) {
+    public boolean expireIfHoldElapsed(LocalDateTime now) {
+        if ((status == BookingStatus.PENDING || status == BookingStatus.CONFIRMED) && holdElapsed(now)) {
             status = BookingStatus.EXPIRED;
             expiredAt = now;
             return true;
@@ -90,12 +121,27 @@ public class Booking extends BaseAggregate {
         return false;
     }
 
-    /** Đánh dấu đã check-in visit — chỉ từ CONFIRMED. */
+    /** Check-in chỉ khi booking còn trong cửa sổ giữ chỗ. */
+    public void ensureCanCheckIn(LocalDateTime now) {
+        if (status != BookingStatus.PENDING && status != BookingStatus.CONFIRMED) {
+            throw new BusinessRuleViolationException("Booking cannot be checked in");
+        }
+        if (holdElapsed(now)) {
+            throw new BusinessRuleViolationException("Booking hold expired");
+        }
+    }
+
+    /** Đánh dấu đã check-in — từ PENDING (chưa trả) hoặc CONFIRMED (đã giữ chỗ). */
     public void markCheckedIn() {
-        if (status != BookingStatus.CONFIRMED) {
-            throw new BusinessRuleViolationException("Only confirmed booking can be checked in");
+        if (status != BookingStatus.CONFIRMED && status != BookingStatus.PENDING) {
+            throw new BusinessRuleViolationException("Only an open booking can be checked in");
         }
         status = BookingStatus.CHECKED_IN;
+    }
+
+    private boolean holdElapsed(LocalDateTime now) {
+        LocalDateTime deadline = prepaid ? startAt.plusMinutes(15) : placedAt.plusMinutes(15);
+        return now.isAfter(deadline);
     }
 
     /** Kiểm tra trùng khung giờ với booking còn hiệu lực. */
@@ -128,5 +174,17 @@ public class Booking extends BaseAggregate {
 
     public LocalDateTime getEndAt() {
         return endAt;
+    }
+
+    public LocalDateTime getPlacedAt() {
+        return placedAt;
+    }
+
+    public boolean isPrepaid() {
+        return prepaid;
+    }
+
+    public Long getComboId() {
+        return comboId;
     }
 }

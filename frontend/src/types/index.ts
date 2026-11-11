@@ -117,6 +117,29 @@ export interface Booking {
   startAt: string
   endAt: string
   status: string
+  prepaid: boolean
+  comboId: number | null
+}
+
+export interface ComboOption {
+  menuItemId: number
+  name: string
+  price: number
+}
+
+export interface StudyCombo {
+  id: number
+  branchId: number
+  name: string
+  price: number
+  durationMinutes: number
+  options: ComboOption[]
+}
+
+export interface BookingItem {
+  name: string
+  price: number
+  included: boolean
 }
 
 export interface Visit {
@@ -159,6 +182,8 @@ export interface BookingDetail {
   table: CafeTable | null
   customer: UserResponse
   visit: Visit | null
+  comboName: string | null
+  items: BookingItem[]
 }
 
 export interface MenuItem {

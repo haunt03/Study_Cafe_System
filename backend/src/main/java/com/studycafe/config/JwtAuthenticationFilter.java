@@ -35,10 +35,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                 .map(Object::toString)
                                 .map(r -> new SimpleGrantedAuthority("ROLE_" + r))
                                 .toList();
-                SecurityContextHolder.getContext()
-                        .setAuthentication(new UsernamePasswordAuthenticationToken(c.getSubject(), null, authorities));
+                var authentication = new UsernamePasswordAuthenticationToken(c.getSubject(), null, authorities);
+                Object uid = c.get("uid");
+                if (uid instanceof Number number) {
+                    authentication.setDetails(number.longValue());
+                }
+                SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (Exception ignored) {
-                // Token lỗi → để request đi tiếp như anonymous; matcher sẽ từ chối nếu cần auth
+                res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                return;
             }
         }
         chain.doFilter(req, res);

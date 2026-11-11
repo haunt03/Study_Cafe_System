@@ -4,6 +4,7 @@ import com.studycafe.domain.catalog.MenuItem;
 import com.studycafe.domain.ordering.OrderItem;
 import com.studycafe.domain.ordering.OrderTicket;
 import com.studycafe.domain.visit.Visit;
+import com.studycafe.dto.booking.response.BookingItemResponse;
 import com.studycafe.dto.identity.response.UserResponse;
 import com.studycafe.dto.operations.response.BookingDetailResponse;
 import com.studycafe.dto.operations.response.OrderLineDetailResponse;
@@ -97,11 +98,21 @@ public class TicketDetailService {
     public BookingDetailResponse bookingDetail(Long bookingId) {
         var booking = bookings.required(bookingId);
         var visit = visits.findByBookingId(bookingId).map(visitMapper::toResponse).orElse(null);
+        var combo = bookings.comboOrNull(booking.getComboId());
+        List<BookingItemResponse> items = bookings.menuOf(bookingId).stream()
+                .map(line -> new BookingItemResponse(
+                        menu.findById(line.getMenuItemId()).map(MenuItem::getName).orElse("Món"),
+                        line.getUnitPrice(),
+                        line.isIncluded()
+                ))
+                .toList();
         return new BookingDetailResponse(
                 bookingMapper.toResponse(booking),
                 facilities.tableResponseOrNull(booking.getTableId()),
                 customer(booking.getCustomerId()),
-                visit
+                visit,
+                combo == null ? null : combo.getName(),
+                items
         );
     }
 

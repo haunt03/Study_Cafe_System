@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { confirmBooking, createBooking, listBookings, prepayBooking } from '../api/bookings'
+import { createBooking, listBookings, prepayBooking } from '../api/bookings'
+import { fetchCombos } from '../api/combos'
 import { fetchTables, quoteTable } from '../api/facility'
+import { fetchMenuItems } from '../api/menu'
 import { useAuth } from '../auth/AuthContext'
 import { useBranch } from '../auth/BranchContext'
 import Dialog from '../components/Dialog'
 import ErrorBanner from '../components/ErrorBanner'
-import type { Booking, CafeTable, SeatQuote } from '../types'
+import type { Booking, CafeTable, MenuItem, SeatQuote, StudyCombo } from '../types'
 
 const DURATIONS = [60, 120, 180, 240]
 
@@ -41,6 +43,11 @@ export default function BookingPage() {
   const [endAt, setEndAt] = useState('')
   const [method, setMethod] = useState('TRANSFER')
   const [quote, setQuote] = useState<SeatQuote | null>(null)
+  const [combos, setCombos] = useState<StudyCombo[]>([])
+  const [menu, setMenu] = useState<MenuItem[]>([])
+  const [comboId, setComboId] = useState<number | ''>('')
+  const [includedId, setIncludedId] = useState<number | ''>('')
+  const [picked, setPicked] = useState<number[]>([])
   const [mine, setMine] = useState<Booking[]>([])
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
@@ -87,6 +94,22 @@ export default function BookingPage() {
   }, [customerId, staff])
 
   useEffect(() => {
+    const branchId = currentBranch?.id
+    if (!branchId) return
+    fetchCombos(branchId)
+      .then(setCombos)
+      .catch(() => setCombos([]))
+    fetchMenuItems()
+      .then((rows) => setMenu(rows.filter((item) => item.branchId === branchId && item.active && !item.soldOut)))
+      .catch(() => setMenu([]))
+  }, [currentBranch])
+
+  const selectedCombo = combos.find((combo) => combo.id === comboId) ?? null
+  const extraTotal = menu
+    .filter((item) => picked.includes(item.id) && item.id !== includedId)
+    .reduce((sum, item) => sum + Number(item.price), 0)
+
+  useEffect(() => {
     if (!tableId || !startAt || !endAt) return
     quoteTable(tableId, toApi(startAt), toApi(endAt))
       .then(setQuote)
@@ -98,19 +121,24 @@ export default function BookingPage() {
     setSuccess(null)
     setLoading(true)
     try {
+      if (selectedCombo && includedId === '') {
+        throw new Error('Chọn một món trong combo')
+      }
       const booking = await createBooking({
         branchId: currentBranch?.id ?? 1,
         tableId,
         customerId,
         startAt: toApi(startAt),
         endAt: toApi(endAt),
+        comboId: selectedCombo?.id,
+        includedMenuItemId: selectedCombo ? Number(includedId) : undefined,
+        menuItemIds: picked,
       })
       if (payNow) {
         const payment = await prepayBooking(booking.id, method)
-        setSuccess(`Đã giữ bàn #${booking.id} và thanh toán trước ${money(payment.amount)}`)
+        setSuccess(`Booking #${booking.id} đã thanh toán trước ${money(payment.amount)}. Mang mã này đến quầy để check-in và lấy món.`)
       } else {
-        const confirmed = await confirmBooking(booking.id)
-        setSuccess(`Đã giữ chỗ #${confirmed.id} — thanh toán khi checkout`)
+        setSuccess(`Booking #${booking.id} chưa thanh toán — chỗ chỉ giữ 15 phút. Mang mã này đến quầy để check-in, hoặc thanh toán trước để giữ đến giờ học.`)
       }
       reloadMine()
       setFormOpen(false)
@@ -131,7 +159,7 @@ export default function BookingPage() {
       <header className="page-header page-header--split">
         <div>
           <h1>Đặt chỗ</h1>
-          <p>Chọn bàn, thời lượng, xem giá rồi thanh toán trước để giữ chỗ.</p>
+          <p>Đặt trước, chọn combo hoặc tự ghép món. Mỗi lần đặt thành công có một mã booking để check-in và lấy đồ.</p>
         </div>
         <button type="button" className="btn btn--primary" onClick={() => setFormOpen(true)}>
           Đặt chỗ mới
@@ -188,17 +216,80 @@ export default function BookingPage() {
           <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} required />
         </label>
 
-        <div className="chip-row">
-          {DURATIONS.map((minutes) => (
-            <button
-              key={minutes}
-              type="button"
-              className={`btn ${duration === minutes ? 'btn--primary' : 'btn--secondary'}`}
-              onClick={() => setDuration(minutes)}
+        {!selectedCombo && (
+          <div className="chip-row">
+            {DURATIONS.map((minutes) => (
+              <button
+                key={minutes}
+                type="button"
+                className={`btn ${duration === minutes ? 'btn--primary' : 'btn--secondary'}`}
+                onClick={() => setDuration(minutes)}
+              >
+                {minutes / 60} giờ
+              </button>
+            ))}
+          </div>
+        )}
+
+        <label className="field">
+          <span>Combo có sẵn</span>
+          <select
+            value={comboId}
+            onChange={(e) => {
+              const next = e.target.value === '' ? '' : Number(e.target.value)
+              setComboId(next)
+              const combo = combos.find((item) => item.id === next)
+              setIncludedId(combo?.options[0]?.menuItemId ?? '')
+              if (combo) setDuration(combo.durationMinutes)
+            }}
+          >
+            <option value="">Không dùng combo — tính theo giờ</option>
+            {combos.map((combo) => (
+              <option key={combo.id} value={combo.id}>
+                {combo.name} · {money(combo.price)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {selectedCombo && (
+          <label className="field">
+            <span>Món trong combo (chọn 1)</span>
+            <select
+              value={includedId}
+              onChange={(e) => setIncludedId(Number(e.target.value))}
+              required
             >
-              {minutes / 60} giờ
-            </button>
-          ))}
+              {selectedCombo.options.map((option) => (
+                <option key={option.menuItemId} value={option.menuItemId}>
+                  {option.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <div className="field">
+          <span>Tự ghép thêm từ thực đơn</span>
+          <div className="scroll-region scroll-region--plain" style={{ maxHeight: 180 }}>
+            {menu.length === 0 && <p className="muted">Chi nhánh này chưa có món.</p>}
+            {menu.map((item) => (
+              <label key={item.id} className="field">
+                <input
+                  type="checkbox"
+                  checked={picked.includes(item.id)}
+                  onChange={() =>
+                    setPicked((current) =>
+                      current.includes(item.id)
+                        ? current.filter((id) => id !== item.id)
+                        : [...current, item.id],
+                    )
+                  }
+                />
+                {item.name} · {money(item.price)}
+              </label>
+            ))}
+          </div>
         </div>
 
         <label className="field">
@@ -206,13 +297,18 @@ export default function BookingPage() {
           <input type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} required />
         </label>
 
-        {quote && (
-          <p className="quote-box">
-            {quote.areaName} · {quote.pricingMode === 'COMBO' ? 'Combo' : `${money(quote.hourlyRate)}/giờ`}
-            <strong> Phí ngồi {money(quote.seatFee)}</strong>
-            <span className="muted"> · {quote.minutes} phút</span>
-          </p>
-        )}
+        <p className="quote-box">
+          {selectedCombo
+            ? `${selectedCombo.name} · ${selectedCombo.durationMinutes / 60} giờ`
+            : quote
+              ? `${quote.areaName} · ${money(quote.hourlyRate)}/giờ`
+              : 'Đang tính giá'}
+          <strong>
+            {' '}
+            Tổng {money((selectedCombo ? selectedCombo.price : quote?.seatFee ?? 0) + extraTotal)}
+          </strong>
+          {extraTotal > 0 && <span className="muted"> · gồm món tự chọn {money(extraTotal)}</span>}
+        </p>
 
         <label className="field">
           <span>Thanh toán trước</span>
@@ -234,7 +330,8 @@ export default function BookingPage() {
           {mine.map((b) => (
             <li key={b.id}>
               <Link to={`/orders/bookings/${b.id}`}>
-                #{b.id} · bàn {b.tableId} · {b.status}
+                Booking #{b.id} · bàn {b.tableId} · {b.status}
+                {b.prepaid ? ' · đã trả trước' : ' · giữ 15 phút nếu chưa trả'}
               </Link>
               <span>
                 {new Date(b.startAt).toLocaleString('vi-VN')} → {new Date(b.endAt).toLocaleString('vi-VN')}

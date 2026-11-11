@@ -17,7 +17,9 @@ public class BookingMapper {
                 booking.getCustomerId(),
                 booking.getStartAt(),
                 booking.getEndAt(),
-                booking.getStatus().name()
+                booking.getStatus().name(),
+                booking.isPrepaid(),
+                booking.getComboId()
         );
     }
 

@@ -1,6 +1,8 @@
 package com.studycafe.controller.booking;
 
+import com.studycafe.config.CurrentUser;
 import com.studycafe.dto.booking.request.CreateBookingRequest;
+import com.studycafe.service.booking.BookingAccess;
 import com.studycafe.dto.booking.response.BookingResponse;
 import com.studycafe.dto.booking.response.ExpiredResponse;
 import com.studycafe.dto.operations.response.BookingDetailResponse;
@@ -47,51 +49,73 @@ public class BookingController {
 
     @GetMapping
     public List<BookingResponse> list(@RequestParam(required = false) Long customerId) {
-        if (customerId != null) {
-            return mapper.toResponseList(service.listByCustomer(customerId));
+        boolean staff = staffCaller();
+        Long scope = BookingAccess.scopeCustomer(customerId, CurrentUser.requireUserId(), staff);
+        if (scope != null) {
+            return mapper.toResponseList(service.listByCustomer(scope));
         }
         return mapper.toResponseList(service.list());
     }
 
     @GetMapping("/{id}")
     public BookingResponse get(@PathVariable Long id) {
-        return mapper.toResponse(service.required(id));
+        var booking = service.required(id);
+        BookingAccess.ensureOwnOrStaff(booking.getCustomerId(), CurrentUser.requireUserId(), staffCaller());
+        return mapper.toResponse(booking);
     }
 
     @GetMapping("/{id}/detail")
     public BookingDetailResponse detail(@PathVariable Long id) {
+        var booking = service.required(id);
+        BookingAccess.ensureOwnOrStaff(booking.getCustomerId(), CurrentUser.requireUserId(), staffCaller());
         return ticketDetail.bookingDetail(id);
     }
 
     @PostMapping
     public BookingResponse create(@RequestBody CreateBookingRequest request) {
+        boolean staff = staffCaller();
         var booking = service.create(
                 request.branchId(),
                 request.tableId(),
-                request.customerId(),
+                BookingAccess.customerOnCreate(request.customerId(), CurrentUser.requireUserId(), staff),
                 request.startAt(),
-                request.endAt()
+                request.endAt(),
+                request.comboId(),
+                request.includedMenuItemId(),
+                request.menuItemIds()
         );
         return mapper.toResponse(booking);
     }
 
     @PostMapping("/{id}/confirm")
     public BookingResponse confirm(@PathVariable Long id) {
-        return mapper.toResponse(service.confirm(id));
+        ownOrStaff(id);
+        return mapper.toResponse(service.confirm(id, false));
     }
 
     @PostMapping("/{id}/prepay")
     public PaymentResponse prepay(@PathVariable Long id, @RequestBody PayRequest request) {
+        ownOrStaff(id);
         return orderMapper.toResponse(payments.prepayBooking(id, request.method()));
     }
 
     @PostMapping("/{id}/cancel")
     public BookingResponse cancel(@PathVariable Long id) {
+        ownOrStaff(id);
         return mapper.toResponse(service.cancel(id));
     }
 
     @PostMapping("/expire")
     public ExpiredResponse expire() {
         return new ExpiredResponse(service.expireDue());
+    }
+
+    private void ownOrStaff(Long bookingId) {
+        var booking = service.required(bookingId);
+        BookingAccess.ensureOwnOrStaff(booking.getCustomerId(), CurrentUser.requireUserId(), staffCaller());
+    }
+
+    private boolean staffCaller() {
+        return CurrentUser.hasAnyRole("STAFF", "MANAGER", "ADMIN");
     }
 }

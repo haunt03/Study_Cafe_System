@@ -53,9 +53,21 @@ export default function BookingDetailPage() {
         <div className="detail-grid">
           <section className="pos-panel">
             <h2>Đặt chỗ</h2>
-            <p><strong>Trạng thái:</strong> {detail.booking.status}</p>
+            <p><strong>Mã booking:</strong> #{detail.booking.id}</p>
+            <p><strong>Trạng thái:</strong> {detail.booking.status}{detail.booking.prepaid ? ' · đã trả trước' : ' · chưa thanh toán'}</p>
             <p><strong>Bắt đầu:</strong> {formatWhen(detail.booking.startAt)}</p>
             <p><strong>Kết thúc:</strong> {formatWhen(detail.booking.endAt)}</p>
+            {detail.comboName && <p><strong>Combo:</strong> {detail.comboName}</p>}
+            {detail.items.length > 0 && (
+              <ul className="ops-list">
+                {detail.items.map((item) => (
+                  <li key={`${item.name}-${item.included}`}>
+                    {item.name}
+                    {item.included ? ' · trong combo' : ` · ${item.price.toLocaleString('vi-VN')} ₫`}
+                  </li>
+                ))}
+              </ul>
+            )}
             {detail.visit ? (
               staff ? (
                 <p>
@@ -65,7 +77,7 @@ export default function BookingDetailPage() {
               ) : (
                 <p>Đã check-in — visit #{detail.visit.id}</p>
               )
-            ) : staff && detail.booking.status === 'CONFIRMED' ? (
+            ) : staff && (detail.booking.status === 'CONFIRMED' || detail.booking.status === 'PENDING') ? (
               <button
                 type="button"
                 className="btn btn--primary"

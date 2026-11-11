@@ -8,7 +8,7 @@ interface User {
   email: string
   phone: string
   status: string
-  createdAt: string
+  createdAt?: string
 }
 
 /** Quản lý người dùng — khóa/mở khóa, phân quyền */
@@ -32,17 +32,16 @@ export default function UsersPage() {
       .then(([usersData, roles]) => {
         setUsers(usersData)
         setAllRoles(roles as string[])
-        // Load roles for each user
         return Promise.all(
           usersData.map((u) =>
             apiFetch<string[]>(`/api/v1/users/${u.id}/roles`).catch(() => [])
           )
-        )
+        ).then((rolesArrays) => ({ usersData, rolesArrays }))
       })
-      .then((rolesArrays) => {
+      .then(({ usersData, rolesArrays }) => {
         const rolesMap: Record<number, string[]> = {}
-        users.forEach((u, i) => {
-          rolesMap[u.id] = rolesArrays[i] || []
+        usersData.forEach((user, index) => {
+          rolesMap[user.id] = rolesArrays[index] || []
         })
         setUserRoles(rolesMap)
       })
@@ -114,8 +113,10 @@ export default function UsersPage() {
     )
   }
 
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('vi-VN')
+  const formatDate = (dateStr?: string) => {
+    if (!dateStr) return '—'
+    const date = new Date(dateStr)
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('vi-VN')
   }
 
   const editingUser = users.find((user) => user.id === editingRoles) ?? null

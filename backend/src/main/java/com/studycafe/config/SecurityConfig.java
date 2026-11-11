@@ -88,10 +88,14 @@ public class SecurityConfig {
             .hasAnyRole("MANAGER", "ADMIN")
             // POS cần đọc menu
             .requestMatchers(HttpMethod.GET, "/api/v1/menu/**")
-            .hasAnyRole("STAFF", "MANAGER", "ADMIN")
+            .hasAnyRole("CUSTOMER", "STAFF", "MANAGER", "ADMIN")
+            .requestMatchers(HttpMethod.GET, "/api/v1/combos", "/api/v1/combos/**")
+            .hasAnyRole("CUSTOMER", "STAFF", "MANAGER", "ADMIN")
             .requestMatchers("/api/v1/menu/**")
             .hasAnyRole("MANAGER", "ADMIN")
-            // Đặt bàn
+            // Đặt bàn. Hết hạn hàng loạt chỉ dành cho quầy.
+            .requestMatchers(HttpMethod.POST, "/api/v1/bookings/expire")
+            .hasAnyRole("STAFF", "MANAGER", "ADMIN")
             .requestMatchers(HttpMethod.POST, "/api/v1/bookings", "/api/v1/bookings/**")
             .hasAnyRole("CUSTOMER", "STAFF", "MANAGER", "ADMIN")
             .requestMatchers(HttpMethod.GET, "/api/v1/bookings", "/api/v1/bookings/**")
@@ -103,8 +107,10 @@ public class SecurityConfig {
             .hasAnyRole("MANAGER", "ADMIN")
             .requestMatchers("/api/v1/inventory/**")
             .hasAnyRole("MANAGER", "ADMIN")
-            .requestMatchers("/api/v1/members/**")
+            .requestMatchers(HttpMethod.GET, "/api/v1/members/me")
             .authenticated()
+            .requestMatchers("/api/v1/members/**")
+            .hasAnyRole("STAFF", "MANAGER", "ADMIN")
             .requestMatchers("/api/v1/users/**", "/api/v1/audit/**")
             .hasRole("ADMIN")
             .anyRequest()

@@ -9,6 +9,8 @@ public record BookingResponse(
         Long customerId,
         LocalDateTime startAt,
         LocalDateTime endAt,
-        String status
+        String status,
+        boolean prepaid,
+        Long comboId
 ) {
 }

@@ -1,5 +1,6 @@
 package com.studycafe.controller.loyalty;
 
+import com.studycafe.config.CurrentUser;
 import com.studycafe.dto.loyalty.request.CreateMemberRequest;
 import com.studycafe.dto.loyalty.response.MemberResponse;
 import com.studycafe.mapper.loyalty.MemberMapper;
@@ -11,7 +12,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -27,8 +27,8 @@ public class MemberController {
     }
 
     @GetMapping("/me")
-    public MemberResponse me(@RequestParam Long userId) {
-        return mapper.toResponse(service.getByUserId(userId));
+    public MemberResponse me() {
+        return mapper.toResponse(service.getOrCreate(CurrentUser.requireUserId()));
     }
 
     @GetMapping("/{userId}")

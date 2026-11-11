@@ -1,7 +1,6 @@
 package com.studycafe.service.visit;
 
 import com.studycafe.domain.booking.Booking;
-import com.studycafe.domain.booking.BookingStatus;
 import com.studycafe.domain.facility.CafeTable;
 import com.studycafe.domain.facility.TableStatus;
 import com.studycafe.domain.visit.Visit;
@@ -69,12 +68,11 @@ public class VisitService {
             if (!booking.getTableId().equals(tableId) || !booking.getCustomerId().equals(customerId)) {
                 throw new BusinessRuleViolationException("Booking does not match table or customer");
             }
-            if (booking.getStatus() != BookingStatus.CONFIRMED) {
-                throw new BusinessRuleViolationException("Booking must be confirmed before check-in");
-            }
-            // Đặt trước: bàn đã BOOKED khi confirm — chuyển sang CHECKIN
+            booking.ensureCanCheckIn(LocalDateTime.now());
             if (table.getStatus() == TableStatus.BOOKED) {
                 table.checkInFromBooking();
+            } else if (!booking.isPrepaid()) {
+                table.checkIn();
             } else {
                 throw new BusinessRuleViolationException("Reserved table must be BOOKED before check-in");
             }

@@ -14,10 +14,48 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DomainRulesTest {
     @Test
-    void bookingExpiresFifteenMinutesAfterStart() {
-        Booking b = new Booking(1L, 1L, 1L, LocalDateTime.now().minusMinutes(16), LocalDateTime.now().plusHours(1));
-        assertTrue(b.expireAfter15Minutes(LocalDateTime.now()));
+    void unpaidHoldExpiresFifteenMinutesAfterPlacement() {
+        LocalDateTime placed = LocalDateTime.now().minusMinutes(16);
+        Booking b = new Booking(1L, 1L, 1L,
+                LocalDateTime.now().plusHours(2), LocalDateTime.now().plusHours(4), placed);
+        assertTrue(b.expireIfHoldElapsed(LocalDateTime.now()));
         assertEquals(BookingStatus.EXPIRED, b.getStatus());
+    }
+
+    @Test
+    void unpaidHoldStaysOpenInsideFifteenMinutes() {
+        Booking b = new Booking(1L, 1L, 1L,
+                LocalDateTime.now().plusHours(2), LocalDateTime.now().plusHours(4),
+                LocalDateTime.now().minusMinutes(10));
+        assertFalse(b.expireIfHoldElapsed(LocalDateTime.now()));
+        assertEquals(BookingStatus.PENDING, b.getStatus());
+    }
+
+    @Test
+    void prepaidSeatExpiresFifteenMinutesAfterStartWithoutCheckIn() {
+        LocalDateTime start = LocalDateTime.now().minusMinutes(16);
+        Booking b = new Booking(1L, 1L, 1L, start, start.plusHours(2), start.minusHours(1));
+        b.confirm(start.minusHours(1));
+        b.markPrepaid();
+        assertTrue(b.expireIfHoldElapsed(LocalDateTime.now()));
+        assertEquals(BookingStatus.EXPIRED, b.getStatus());
+    }
+
+    @Test
+    void prepaidSeatStaysUntilStartGrace() {
+        LocalDateTime start = LocalDateTime.now().plusHours(2);
+        Booking b = new Booking(1L, 1L, 1L, start, start.plusHours(5), LocalDateTime.now().minusHours(3));
+        b.confirm(LocalDateTime.now().minusHours(3));
+        b.markPrepaid();
+        assertFalse(b.expireIfHoldElapsed(LocalDateTime.now()));
+    }
+
+    @Test
+    void pendingBookingCanBeCheckedInDuringHold() {
+        Booking b = new Booking(1L, 1L, 1L, LocalDateTime.now(), LocalDateTime.now().plusHours(1));
+        b.ensureCanCheckIn(LocalDateTime.now());
+        b.markCheckedIn();
+        assertEquals(BookingStatus.CHECKED_IN, b.getStatus());
     }
 
     @Test

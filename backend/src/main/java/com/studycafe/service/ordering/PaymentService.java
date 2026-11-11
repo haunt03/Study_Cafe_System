@@ -82,13 +82,14 @@ public class PaymentService {
         if (already) {
             throw new BusinessRuleViolationException("Booking is already prepaid");
         }
-        BigDecimal fee = seatFee(booking.getTableId(), booking.getStartAt(), booking.getEndAt());
+        BigDecimal fee = bookings.seatCharge(bookingId, booking.getStartAt(), booking.getEndAt())
+                .add(bookings.extraCharge(bookingId));
         if (fee.signum() <= 0) {
             throw new BusinessRuleViolationException("Nothing to pay");
         }
         Payment payment = payments.save(Payment.prepay(bookingId, fee, method));
         invoices.save(new Invoice(payment.getId(), fee));
-        bookings.confirm(bookingId);
+        bookings.confirm(bookingId, true);
         members.awardForPayment(booking.getCustomerId(), fee.intValue());
         audit.record(booking.getCustomerId(), "PREPAY", "PAYMENT", payment.getId(),
                 "Prepaid seat fee " + fee);
@@ -99,9 +100,9 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public VisitBillResponse preview(Long visitId) {
         Visit visit = visits.required(visitId);
-        BigDecimal food = foodAmount(visitId);
+        BigDecimal food = foodAmount(visitId).add(extrasOf(visit));
         LocalDateTime end = visit.getCheckedOutAt() == null ? LocalDateTime.now() : visit.getCheckedOutAt();
-        BigDecimal seat = seatFee(visit.getTableId(), visit.getCheckedInAt(), end);
+        BigDecimal seat = seatOf(visit, end);
         BigDecimal prepaid = prepaidOf(visit);
         BigDecimal due = seat.add(food).subtract(prepaid);
         if (due.signum() < 0) {
@@ -119,8 +120,8 @@ public class PaymentService {
             throw new BusinessRuleViolationException("Cannot pay visit with draft orders");
         }
         Visit visit = visits.activeVisit(visitId);
-        BigDecimal foodAmount = foodAmount(visitId);
-        BigDecimal seatFee = seatFee(visit.getTableId(), visit.getCheckedInAt(), LocalDateTime.now());
+        BigDecimal foodAmount = foodAmount(visitId).add(extrasOf(visit));
+        BigDecimal seatFee = seatOf(visit, LocalDateTime.now());
         BigDecimal gross = foodAmount.add(seatFee);
         if (gross.signum() <= 0) {
             throw new BusinessRuleViolationException("Nothing to pay");
@@ -154,6 +155,20 @@ public class PaymentService {
                 .filter(p -> "PREPAY".equals(p.getKind()) && "SUCCESS".equals(p.getStatus()))
                 .map(Payment::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private BigDecimal extrasOf(Visit visit) {
+        if (visit.getBookingId() == null) {
+            return BigDecimal.ZERO;
+        }
+        return bookings.extraCharge(visit.getBookingId());
+    }
+
+    private BigDecimal seatOf(Visit visit, LocalDateTime end) {
+        if (visit.getBookingId() == null) {
+            return seatFee(visit.getTableId(), visit.getCheckedInAt(), end);
+        }
+        return bookings.seatCharge(visit.getBookingId(), visit.getCheckedInAt(), end);
     }
 
     private BigDecimal seatFee(Long tableId, LocalDateTime start, LocalDateTime end) {

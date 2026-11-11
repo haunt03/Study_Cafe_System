@@ -7,6 +7,9 @@ export interface CreateBookingPayload {
   customerId: number
   startAt: string
   endAt: string
+  comboId?: number
+  includedMenuItemId?: number
+  menuItemIds?: number[]
 }
 
 /** Lấy danh sách bookings */
@@ -46,12 +49,5 @@ export function prepayBooking(id: number, method: string): Promise<Payment> {
   return apiFetch<Payment>(`/api/v1/bookings/${id}/prepay`, {
     method: 'POST',
     body: { method },
-  })
-}
-
-/** Check-in khách từ booking */
-export function checkInBooking(id: number): Promise<unknown> {
-  return apiFetch(`/api/v1/bookings/${id}/check-in`, {
-    method: 'POST',
   })
 }

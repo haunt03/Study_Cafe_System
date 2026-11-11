@@ -1,5 +1,5 @@
 import type { ApiError } from '../types'
-import { handleTokenRefresh } from './tokenRefresh'
+import { handleTokenRefresh, isTokenExpired } from './tokenRefresh'
 
 const ACCESS_KEY = 'accessToken'
 const REFRESH_KEY = 'refreshToken'
@@ -62,6 +62,15 @@ export async function apiFetch<T>(
   const headers = new Headers(extraHeaders)
   if (body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
+  }
+
+  if (auth && getAccessToken() && isTokenExpired()) {
+    const refreshResult = await handleTokenRefresh()
+    if (!refreshResult.success) {
+      clearTokens()
+      window.location.href = '/login'
+      throw new ApiClientError('Session expired', 401)
+    }
   }
 
   if (auth) {
